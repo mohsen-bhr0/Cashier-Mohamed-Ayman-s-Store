@@ -139,9 +139,6 @@
       <section id="tab-employees" class="hidden">
         <div class="card" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px 0">حسابات الموظفين</h3>
-          <p style="font-size:12px;color:#475569;margin-bottom:10px">
-            لأسباب أمنية، يتم إنشاء حسابات الموظفين من لوحة تحكم Appwrite فقط.
-          </p>
           <div style="font-size:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px">
             <strong>طريقة إنشاء حساب موظف جديد:</strong><br>
             1. ادخل إلى Appwrite Console.<br>
@@ -151,7 +148,6 @@
             5. الموظف الآن يدخل باسم <code>Ahmed</code> وكلمة المرور التي وضعتها.
           </div>
         </div>
-        <div class="card"><div id="emp-list"></div></div>
       </section>
 
       <section id="tab-settings" class="hidden card">
@@ -288,15 +284,21 @@
     }
 
     // ============================================================
-    // المصادقة (اسم المستخدم -> إيميل داخلي)
+    // المصادقة
     // ============================================================
     async function initLogin() {
       document.getElementById('login-title').textContent = state.settings.storeName;
       if (typeof Appwrite === 'undefined') return;
+      
+      // مسح أي جلسة قديمة عالقة لتجنب خطأ user_session_already_exists
+      try {
+        await account.deleteSession('current');
+      } catch (_) {}
+
       try {
         const u = await account.get();
         await handleLoggedInUser(u);
-      } catch (_) { /* لا توجد جلسة */ }
+      } catch (_) { /* لا توجد جلسة جديدة */ }
     }
 
     document.getElementById('login-btn').onclick = async () => {
@@ -311,7 +313,6 @@
         return;
       }
 
-      // تحويل اسم المستخدم إلى إيميل داخلي إذا لم يكن بريداً
       let finalEmail = inputVal;
       if (!inputVal.includes('@')) {
         finalEmail = `${inputVal.replace(/\s+/g, '')}@store.local`; 
@@ -322,13 +323,14 @@
       btn.textContent = 'جاري الدخول...';
 
       try {
-        // الدخول فقط (بدون إنشاء حساب)
+        // محاولة حذف أي جلسة قديمة أولاً لتجنب مشكلة session_already_exists
+        try { await account.deleteSession('current'); } catch (_) {}
+        
         await account.createEmailPasswordSession({ email: finalEmail, password: pass });
         const u = await account.get();
         await handleLoggedInUser(u);
       } catch (e) {
         console.error('Login error:', e);
-        // رسالة خطأ عامة لحماية الخصوصية
         err.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة';
         err.classList.remove('hidden');
         btn.disabled = false;
@@ -385,7 +387,6 @@
       else if (activeTab === 'sales') renderSales();
       else if (activeTab === 'inventory') renderInventory();
       else if (activeTab === 'categories') renderCategories();
-      else if (activeTab === 'employees') renderEmployees();
       else if (activeTab === 'settings') renderSettings();
     }
 
@@ -719,20 +720,6 @@
         document.getElementById('new-cat-sub').value = '';
         await fetchCategories(); renderCategories();
       } catch (e) { alert('فشل إضافة القسم: ' + e.message); }
-    };
-
-    // ============================================================
-    // الموظفين
-    // ============================================================
-    function renderEmployees() {
-      const box = document.getElementById('emp-list');
-      box.replaceChildren();
-      const p1 = el('p', 'لإنشاء حسابات الموظفين: Appwrite Console → Auth → Create User، وأضف إيميل وهمي مثل name@store.local');
-      p1.style.fontSize = '13px'; p1.style.color = '#475569';
-      box.appendChild(p1);
-    }
-    document.getElementById('add-emp-btn').onclick = () => {
-      alert('أنشئ حسابات الموظفين من Appwrite Console → Auth → Create User، وأضف إيميل وهمي مثل name@store.local');
     };
 
     // ============================================================
