@@ -170,11 +170,11 @@
     </div>
   </div>
 
-  <!-- Eruda: Console داخل الصفحة للهاتف -->
+  <!-- تم تغيير رابط Appwrite SDK إلى الرابط الرسمي لضمان العمل على شبكات المحمول -->
+  <script src="https://sdk.appwrite.io/web/29.5.0/sdk.min.js"></script>
+  <!-- Eruda: Console للهاتف -->
   <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
   <script>eruda.init();</script>
-  <!-- Appwrite SDK -->
-  <script src="https://cdn.jsdelivr.net/npm/appwrite@24.1.0"></script>
 
   <script>
     // ============================================================
@@ -184,20 +184,20 @@
     const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
     const DATABASE_ID         = '6b1aa6dc0005efe53611';
 
-    // تحقق من تحميل SDK فوراً
+    // التحقق من تحميل SDK
     if (typeof Appwrite === 'undefined') {
-      document.getElementById('login-err').textContent = 'خطأ: مكتبة Appwrite لم تُحمّل. تحقق من الإنترنت.';
+      document.getElementById('login-err').textContent = 'خطأ: مكتبة Appwrite لم تُحمّل. تأكد من الإنترنت أو استخدم VPN.';
       document.getElementById('login-err').classList.remove('hidden');
+    } else {
+      const client = new Appwrite.Client()
+        .setEndpoint(APPWRITE_ENDPOINT)
+        .setProject(APPWRITE_PROJECT_ID);
+
+      window.account   = new Appwrite.Account(client);
+      window.databases = new Appwrite.Databases(client);
+      window.ID        = Appwrite.ID;
+      window.Query     = Appwrite.Query;
     }
-
-    const client = new Appwrite.Client()
-      .setEndpoint(APPWRITE_ENDPOINT)
-      .setProject(APPWRITE_PROJECT_ID);
-
-    const account   = new Appwrite.Account(client);
-    const databases = new Appwrite.Databases(client);
-    const ID        = Appwrite.ID;
-    const Query     = Appwrite.Query;
 
     // ============================================================
     // الحالة
@@ -287,6 +287,7 @@
     // ============================================================
     async function initLogin() {
       document.getElementById('login-title').textContent = state.settings.storeName;
+      if (typeof Appwrite === 'undefined') return;
       try {
         const u = await account.get();
         await handleLoggedInUser(u);
