@@ -171,12 +171,8 @@
   <script>
     const APPWRITE_ENDPOINT   = 'https://nyc.cloud.appwrite.io/v1';
     const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
-    
-    // ✅ تم دمج رقم قاعدة البيانات الخاص بك
     const DATABASE_ID         = '6b1aa6dc0005efe53611'; 
-
-    // ✅ تم دمج أرقام الجداول الخاصة بك
-    const COL_SETTINGS   = 'settings'; // إذا كان لديك رقم آخر لجدول الإعدادات، ضعه هنا
+    const COL_SETTINGS   = 'settings'; 
     const COL_CATEGORIES = '6b1aa8e6000126acfbc3';
     const COL_PRODUCTS   = '6b1aa7c6002d5c1df0df';
     const COL_SALES      = '6b1aa94200228e70414f';
@@ -219,7 +215,13 @@
 
       try {
         const cRes = await databases.listDocuments(DATABASE_ID, COL_CATEGORIES, [Query.limit(200)]);
-        state.categories = cRes.documents.map(d => ({ ...d, subcategories: typeof d.subcategories === 'string' ? safeParse(d.subcategories, []) : (d.subcategories || []) }));
+        // إصلاح: التعامل مع الحقل سواء كان Array أو String
+        state.categories = cRes.documents.map(d => {
+          let subs = d.subcategories;
+          if (typeof subs === 'string') subs = safeParse(subs, []);
+          if (!Array.isArray(subs)) subs = [];
+          return { ...d, subcategories: subs };
+        });
       } catch (e) { console.warn('categories:', e.message); }
 
       try {
@@ -229,7 +231,12 @@
 
       try {
         const saleRes = await databases.listDocuments(DATABASE_ID, COL_SALES, [Query.orderDesc('$createdAt'), Query.limit(100)]);
-        state.sales = saleRes.documents.map(d => ({ ...d, items: typeof d.items === 'string' ? safeParse(d.items, []) : (d.items || []) }));
+        state.sales = saleRes.documents.map(d => {
+           let items = d.items;
+           if (typeof items === 'string') items = safeParse(items, []);
+           if (!Array.isArray(items)) items = [];
+           return { ...d, items: items };
+        });
       } catch (e) { console.warn('sales:', e.message); }
     }
 
@@ -477,6 +484,7 @@
       } catch (e) { alert('فشل الإضافة: ' + e.message); }
     };
 
+    // إصلاح إضافة الأقسام لترسل البيانات كمصفوفة (Array) كما يطلب Appwrite
     function renderCategories() {
       const box = document.getElementById('cats-manage'); box.replaceChildren();
       state.categories.forEach(cat => {
@@ -493,7 +501,7 @@
           const ds = el('button', 'حذف', 'btn');
           ds.onclick = async () => {
             const newSubs = cat.subcategories.filter((_, i) => i !== sIdx);
-            try { await databases.updateDocument(DATABASE_ID, COL_CATEGORIES, cat.$id, { subcategories: JSON.stringify(newSubs) }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
+            try { await databases.updateDocument(DATABASE_ID, COL_CATEGORIES, cat.$id, { subcategories: newSubs }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
           };
           r.appendChild(ds); subs.appendChild(r);
         });
@@ -504,7 +512,7 @@
         subBtn.onclick = async () => {
           if (!subIn.value.trim()) return;
           const newSubs = [...(cat.subcategories || []), { id: 'sub-' + Date.now(), name: subIn.value.trim() }];
-          try { await databases.updateDocument(DATABASE_ID, COL_CATEGORIES, cat.$id, { subcategories: JSON.stringify(newSubs) }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
+          try { await databases.updateDocument(DATABASE_ID, COL_CATEGORIES, cat.$id, { subcategories: newSubs }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
         };
         addRow.appendChild(subIn); addRow.appendChild(subBtn); card.appendChild(addRow); box.appendChild(card);
       });
@@ -515,7 +523,11 @@
       const sub = document.getElementById('new-cat-sub').value.trim() || 'عام';
       if (!name) { alert('أدخل اسم القسم'); return; }
       try {
-        await databases.createDocument(DATABASE_ID, COL_CATEGORIES, ID.unique(), { name, subcategories: JSON.stringify([{ id: 'sub-' + Date.now(), name: sub }]) });
+        // إرسالها كمصفوفة تحتوي على كائن (Object) بدلاً من JSON String
+        await databases.createDocument(DATABASE_ID, COL_CATEGORIES, ID.unique(), { 
+          name, 
+          subcategories: [{ id: 'sub-' + Date.now(), name: sub }] 
+        });
         document.getElementById('new-cat-name').value = ''; document.getElementById('new-cat-sub').value = '';
         await loadData(); renderCategories();
       } catch (e) { alert('فشل الإضافة: ' + e.message); }
