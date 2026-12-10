@@ -172,7 +172,9 @@
     const APPWRITE_ENDPOINT   = 'https://nyc.cloud.appwrite.io/v1';
     const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
     const DATABASE_ID         = '6b1aa6dc0005efe53611'; 
-    const COL_SETTINGS   = 'settings'; 
+    
+    // تم تحديث رقم جدول الإعدادات بالرقم الخاص بك
+    const COL_SETTINGS   = '6b1ac1360001fef3a4fc'; 
     const COL_CATEGORIES = '6b1aa8e6000126acfbc3';
     const COL_PRODUCTS   = '6b1aa7c6002d5c1df0df';
     const COL_SALES      = '6b1aa94200228e70414f';
@@ -340,10 +342,10 @@
         if (posCat !== 'all' && p.categoryId !== posCat) return false;
         if (posCat !== 'all' && posSub !== 'all' && p.subcategoryId !== posSub) return false;
         if (!q) return true;
-        return (p.name||'').toLowerCase().includes(q) || (p.sku||p.suk||'').toLowerCase().includes(q);
+        return (p.name||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q);
       }).forEach(p => {
         const card = el('div', '', 'prod-card');
-        const meta = el('div', (p.sku || p.suk || '') + ' · متاح: ' + p.stock);
+        const meta = el('div', (p.sku||'') + ' · متاح: ' + p.stock);
         meta.style.fontSize = '11px'; meta.style.color = '#64748b';
         card.appendChild(meta); card.appendChild(el('strong', p.name));
         const foot = el('div', '', 'row'); foot.style.justifyContent = 'space-between';
@@ -450,7 +452,7 @@
       const tb = document.getElementById('inv-tbody'); tb.replaceChildren();
       state.products.forEach(p => {
         const tr = document.createElement('tr');
-        tr.appendChild(el('td', p.name + ' (' + (p.sku || p.suk || '') + ')'));
+        tr.appendChild(el('td', p.name + ' (' + (p.sku || '') + ')'));
         const cat = state.categories.find(c => c.$id === p.categoryId);
         tr.appendChild(el('td', cat ? cat.name : '—'));
         const tdPrice = document.createElement('td'); const priceIn = document.createElement('input');
@@ -473,11 +475,8 @@
       const stock = parseInt(document.getElementById('new-p-stock').value, 10);
       if (!name || !Number.isFinite(price)) { alert('أدخل الاسم والسعر'); return; }
       try {
-        const skuValue = document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4);
         await databases.createDocument(DATABASE_ID, COL_PRODUCTS, ID.unique(), {
-          name, 
-          sku: skuValue, // إرسال كلا الحقلين لضمان نجاح الإضافة
-          suk: skuValue, 
+          name, sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
           categoryId: document.getElementById('new-p-cat').value, subcategoryId: document.getElementById('new-p-sub').value,
           price, stock: Number.isInteger(stock) ? stock : 0
         });
