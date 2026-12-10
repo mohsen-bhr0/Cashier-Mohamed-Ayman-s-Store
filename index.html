@@ -176,14 +176,9 @@
       databases = new Appwrite.Databases(client);
       ID = Appwrite.ID;
       Query = Appwrite.Query;
-    } else {
-      alert('خطأ: مكتبة Appwrite لم تُحمّل، تأكد من الإنترنت.');
     }
 
-    let state = {
-      settings: { storeName: 'Cashier Store', phone: '', address: '', receiptFooter: '', currency: 'ج.م' },
-      settingsDocId: null, categories: [], products: [], sales: []
-    };
+    let state = { settings: { storeName: 'Cashier Store', phone: '', address: '', receiptFooter: '', currency: 'ج.م' }, settingsDocId: null, categories: [], products: [], sales: [] };
     let currentUser = null;
     let activeTab = 'pos';
     let posCat = 'all', posSub = 'all', posQuery = '';
@@ -195,12 +190,11 @@
       if (cls) n.className = cls;
       return n;
     }
-    function safeParse(str, fallback) {
-      try { return JSON.parse(str); } catch { return fallback; }
-    }
+    function safeParse(str, fallback) { try { return JSON.parse(str); } catch { return fallback; } }
 
     // ---------------- جلب البيانات ----------------
     async function loadData() {
+      let errors = [];
       try {
         const sRes = await databases.listDocuments(DATABASE_ID, 'settings', [Query.limit(1)]);
         if (sRes.documents.length > 0) {
@@ -208,30 +202,32 @@
           state.settingsDocId = d.$id;
           state.settings = { storeName: d.storeName || state.settings.storeName, phone: d.phone || '', address: d.address || '', receiptFooter: d.receiptFooter || '', currency: d.currency || 'ج.م' };
         }
-      } catch (e) { console.warn('Settings:', e.message); }
+      } catch (e) { errors.push('settings: ' + e.message); }
 
       try {
         const cRes = await databases.listDocuments(DATABASE_ID, 'categories', [Query.limit(200)]);
         state.categories = cRes.documents.map(d => ({ ...d, subcategories: typeof d.subcategories === 'string' ? safeParse(d.subcategories, []) : (d.subcategories || []) }));
-      } catch (e) { console.warn('Categories:', e.message); }
+      } catch (e) { errors.push('categories: ' + e.message); }
 
       try {
         const pRes = await databases.listDocuments(DATABASE_ID, 'products', [Query.limit(500)]);
         state.products = pRes.documents;
-      } catch (e) { console.warn('Products:', e.message); }
+      } catch (e) { errors.push('products: ' + e.message); }
 
       try {
         const saleRes = await databases.listDocuments(DATABASE_ID, 'sales', [Query.orderDesc('$createdAt'), Query.limit(100)]);
         state.sales = saleRes.documents.map(d => ({ ...d, items: typeof d.items === 'string' ? safeParse(d.items, []) : (d.items || []) }));
-      } catch (e) { console.warn('Sales:', e.message); }
+      } catch (e) { errors.push('sales: ' + e.message); }
+
+      if (errors.length > 0) {
+        alert('تحذير: بعض الجداول غير موجودة في Appwrite أو لا تملك صلاحية قراءتها:\n\n' + errors.join('\n'));
+      }
     }
 
     // ---------------- الدخول ----------------
     async function initLogin() {
       if (typeof Appwrite === 'undefined') return;
-      
       try { await account.deleteSession('current'); } catch (_) {}
-
       try {
         const u = await account.get();
         await handleLoggedInUser(u);
@@ -244,11 +240,7 @@
       const inputVal = document.getElementById('login-user').value.trim();
       const pass     = document.getElementById('login-pass').value;
 
-      if (!inputVal || !pass) {
-        err.textContent = 'أدخل البيانات أولاً';
-        err.classList.remove('hidden');
-        return;
-      }
+      if (!inputVal || !pass) { err.textContent = 'أدخل البيانات أولاً'; err.classList.remove('hidden'); return; }
 
       let finalEmail = inputVal.includes('@') ? inputVal : `${inputVal.replace(/\s+/g, '')}@store.local`;
       const btn = document.getElementById('login-btn');
@@ -311,8 +303,7 @@
 
     // ---------------- نقطة البيع ----------------
     function renderPos() {
-      const catEl = document.getElementById('pos-cats');
-      catEl.replaceChildren();
+      const catEl = document.getElementById('pos-cats'); catEl.replaceChildren();
       const allBtn = el('button', 'كل الأقسام', 'tab' + (posCat === 'all' ? ' active' : ''));
       allBtn.onclick = () => { posCat = 'all'; posSub = 'all'; renderPos(); };
       catEl.appendChild(allBtn);
@@ -322,8 +313,7 @@
         catEl.appendChild(b);
       });
 
-      const subEl = document.getElementById('pos-subs');
-      subEl.replaceChildren();
+      const subEl = document.getElementById('pos-subs'); subEl.replaceChildren();
       const activeC = state.categories.find(c => c.$id === posCat);
       if (activeC) {
         const sbAll = el('button', 'الكل', 'tab' + (posSub === 'all' ? ' active' : ''));
@@ -336,8 +326,7 @@
         });
       }
 
-      const grid = document.getElementById('pos-grid');
-      grid.replaceChildren();
+      const grid = document.getElementById('pos-grid'); grid.replaceChildren();
       const q = posQuery.trim().toLowerCase();
       state.products.filter(p => {
         if (posCat !== 'all' && p.categoryId !== posCat) return false;
@@ -364,20 +353,17 @@
     }
 
     function renderCart() {
-      const box = document.getElementById('cart-items');
-      box.replaceChildren();
+      const box = document.getElementById('cart-items'); box.replaceChildren();
       let subtotal = 0;
       cart.forEach((line, idx) => {
         const p = state.products.find(x => x.$id === line.productId);
         if (!p) return;
         subtotal += p.price * line.qty;
-        const row = el('div', '', 'row');
-        row.style.justifyContent = 'space-between'; row.style.padding = '6px 0'; row.style.borderBottom = '1px solid #f1f5f9';
+        const row = el('div', '', 'row'); row.style.justifyContent = 'space-between'; row.style.padding = '6px 0'; row.style.borderBottom = '1px solid #f1f5f9';
         row.appendChild(el('span', p.name + ' ×' + line.qty));
         const right = el('div', '', 'row');
         right.appendChild(el('span', (p.price * line.qty) + ' ' + state.settings.currency));
-        const rm = el('button', '×', 'btn');
-        rm.onclick = () => { cart.splice(idx, 1); renderCart(); };
+        const rm = el('button', '×', 'btn'); rm.onclick = () => { cart.splice(idx, 1); renderCart(); };
         right.appendChild(rm); row.appendChild(right); box.appendChild(row);
       });
       const disc = Math.min(Number(document.getElementById('cart-discount').value) || 0, subtotal);
@@ -455,8 +441,7 @@
 
     // ---------------- المخزون ----------------
     function renderInventory() {
-      const catSel = document.getElementById('new-p-cat');
-      const subSel = document.getElementById('new-p-sub');
+      const catSel = document.getElementById('new-p-cat'); const subSel = document.getElementById('new-p-sub');
       catSel.replaceChildren();
       state.categories.forEach(c => { const o = el('option', c.name); o.value = c.$id; catSel.appendChild(o); });
       function fillSub() {
