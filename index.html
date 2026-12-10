@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cashier Mohamed Ayman Store</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #f8fafc; color: #0f172a; }
+    .hidden { display: none !important; }
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
+    .login-card { width: 100%; max-width: 420px; }
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar { width: 240px; background: #fff; border-left: 1px solid #e2e8f0; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; }
+    .main { flex: 1; padding: 20px; max-width: 1400px; }
+    .nav-btn { width: 100%; text-align: right; padding: 10px 12px; border-radius: 8px; border: none; background: transparent; cursor: pointer; font-weight: 600; font-size: 13px; color: #334155; margin-bottom: 4px; }
+    .nav-btn.active { background: #1d4ed8; color: #fff; }
+    .grid-pos { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 960px) { .app-shell { flex-direction: column; } .sidebar { width: 100%; border-left: none; border-bottom: 1px solid #e2e8f0; } .grid-pos { grid-template-columns: 1fr; } }
+    input, select, button { font-size: 13px; border-radius: 8px; }
+    input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; background: #fff; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px; }
+    .btn { padding: 9px 14px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; }
+    .btn-primary { background: #1d4ed8; color: #fff; border: 1px solid #1d4ed8; }
+    .btn-danger { background: #dc2626; color: #fff; border: 1px solid #dc2626; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .tab { border: 1px solid #e2e8f0; background: #f1f5f9; padding: 6px 11px; cursor: pointer; font-weight: 600; font-size: 12px; border-radius: 8px; }
+    .tab.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    .prod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 12px; }
+    .prod-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; }
+    th { background: #f8fafc; color: #475569; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 8px; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #receipt-modal, #receipt-modal * { visibility: visible !important; }
+      #receipt-modal { position: fixed !important; inset: 0 !important; background: #fff !important; padding: 0 !important; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="login-view" class="login-wrap">
+    <div class="card login-card">
+      <h2 id="login-title" style="margin:0 0 4px 0;font-size:18px"></h2>
+      <p style="margin:0 0 16px 0;font-size:12px;color:#64748b">تسجيل الدخول مطلوب للوصول إلى الكاشير والمخزون</p>
+      <div id="signin-box">
+        <div style="margin-top:10px"><label>البريد الإلكتروني</label><input id="login-user" type="email" dir="ltr" /></div>
+        <div style="margin-top:10px"><label>كلمة المرور</label><input id="login-pass" type="password" dir="ltr" /></div>
+        <div id="login-err" class="error hidden"></div>
+        <button id="login-btn" class="btn btn-primary" style="width:100%;margin-top:12px">تسجيل الدخول</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar no-print">
+      <div>
+        <div style="padding-bottom:12px;border-bottom:1px solid #e2e8f0;margin-bottom:12px">
+          <strong id="side-store-name" style="font-size:15px"></strong>
+          <div id="side-user-role" style="font-size:11px;color:#64748b;margin-top:4px"></div>
+        </div>
+        <button class="nav-btn active" data-tab="pos">نقطة البيع (الكاشير)</button>
+        <button class="nav-btn" data-tab="sales">المبيعات اليومية</button>
+        <button class="nav-btn admin-only" data-tab="inventory">المخزون والأسعار</button>
+        <button class="nav-btn admin-only" data-tab="categories">الأقسام والفروع</button>
+        <button class="nav-btn admin-only" data-tab="employees">حسابات الموظفين</button>
+        <button class="nav-btn admin-only" data-tab="settings">إعدادات المتجر</button>
+      </div>
+      <button id="logout-btn" class="btn" style="width:100%">تسجيل الخروج</button>
+    </aside>
+
+    <main class="main no-print">
+      <section id="tab-pos" class="grid-pos">
+        <div>
+          <div class="card">
+            <input id="pos-search" type="text" placeholder="بحث سريع بالاسم أو الباركود..." />
+            <div id="pos-cats" class="tabs"></div>
+            <div id="pos-subs" class="tabs"></div>
+          </div>
+          <div id="pos-grid" class="prod-grid"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 10px 0;font-size:15px">فاتورة البيع</h3>
+          <div id="cart-items"></div>
+          <div style="margin-top:12px">
+            <label>خصم</label>
+            <input id="cart-discount" type="number" min="0" value="0" dir="ltr" />
+          </div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;font-weight:700;font-size:15px">
+            <span>الصافي:</span>
+            <span id="cart-net"></span>
+          </div>
+          <button id="checkout-btn" class="btn btn-primary" style="width:100%;margin-top:12px">إتمام البيع وطباعة الرصيد</button>
+        </div>
+      </section>
+
+      <section id="tab-sales" class="hidden card">
+        <h3 style="margin:0 0 12px 0">سجل المبيعات اليومية</h3>
+        <table><thead><tr><th>رقم الفاتورة</th><th>الكاشير</th><th>الأصناف</th><th>الإجمالي</th><th>طباعة</th></tr></thead><tbody id="sales-tbody"></tbody></table>
+      </section>
+
+      <section id="tab-inventory" class="hidden">
+        <div class="card" style="margin-bottom:14px">
+          <h3 style="margin:0 0 10px 0">إضافة منتج جديد</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+            <input id="new-p-name" placeholder="اسم المنتج" />
+            <input id="new-p-sku" placeholder="SKU" dir="ltr" />
+            <select id="new-p-cat"></select>
+            <select id="new-p-sub"></select>
+            <input id="new-p-price" type="number" min="0" placeholder="السعر" dir="ltr" />
+            <input id="new-p-stock" type="number" min="0" placeholder="الكمية" dir="ltr" />
+            <button id="add-p-btn" class="btn btn-primary">إضافة المنتج</button>
+          </div>
+        </div>
+        <div class="card">
+          <table><thead><tr><th>المنتج</th><th>القسم</th><th>السعر (تعديل سريع)</th><th>المخزون</th><th>حذف</th></tr></thead><tbody id="inv-tbody"></tbody></table>
+        </div>
+      </section>
+
+      <section id="tab-categories" class="hidden">
+        <div class="card" style="margin-bottom:14px">
+          <h3 style="margin:0 0 10px 0">إضافة قسم رئيسي</h3>
+          <div class="row">
+            <input id="new-cat-name" placeholder="اسم القسم الرئيسي" />
+            <input id="new-cat-sub" placeholder="أول قسم فرعي" />
+            <button id="add-cat-btn" class="btn btn-primary" style="white-space:nowrap">إضافة قسم</button>
+          </div>
+        </div>
+        <div id="cats-manage" class="prod-grid"></div>
+      </section>
+
+      <section id="tab-employees" class="hidden">
+        <div class="card" style="margin-bottom:14px">
+          <h3 style="margin:0 0 10px 0">إضافة حساب موظف</h3>
+          <div class="row">
+            <input id="emp-name" placeholder="اسم الموظف" />
+            <input id="emp-user" placeholder="البريد الإلكتروني" dir="ltr" />
+            <input id="emp-pass" type="password" placeholder="كلمة المرور" dir="ltr" />
+            <button id="add-emp-btn" class="btn btn-primary" style="white-space:nowrap">إضافة موظف</button>
+          </div>
+        </div>
+        <div class="card"><div id="emp-list"></div></div>
+      </section>
+
+      <section id="tab-settings" class="hidden card">
+        <h3 style="margin:0 0 12px 0">إعدادات المتجر والفاتورة</h3>
+        <div id="settings-form"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="receipt-modal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px">
+    <div class="card" style="width:100%;max-width:340px">
+      <div style="text-align:center;border-bottom:1px dashed #cbd5e1;padding-bottom:8px">
+        <strong id="rec-store"></strong>
+        <div id="rec-meta" style="font-size:11px;color:#64748b;margin-top:3px"></div>
+      </div>
+      <div id="rec-info" style="font-size:11px;padding:8px 0;border-bottom:1px dashed #cbd5e1"></div>
+      <div id="rec-items" style="font-size:12px;padding:8px 0"></div>
+      <div id="rec-total" style="font-weight:700;border-top:1px dashed #cbd5e1;padding-top:8px;display:flex;justify-content:space-between"></div>
+      <div id="rec-footer" style="font-size:11px;color:#64748b;text-align:center;margin-top:10px"></div>
+      <div class="row no-print" style="margin-top:12px">
+        <button onclick="window.print()" class="btn btn-primary" style="flex:1">طباعة الرصيد</button>
+        <button id="close-rec" class="btn">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@24.1.0"></script>
+  <script>
+    // ================================================================
+    // إعدادات Appwrite
+    // ================================================================
+    const APPWRITE_ENDPOINT   = 'https://nyc.cloud.appwrite.io/v1';
+    const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
+    const DATABASE_ID         = '6b1aa6dc0005efe53611';
+
+    const client = new Appwrite.Client()
+      .setEndpoint(APPWRITE_ENDPOINT)
+      .setProject(APPWRITE_PROJECT_ID);
+
+    const account   = new Appwrite.Account(client);
+    const databases = new Appwrite.Databases(client);
+    const ID        = Appwrite.ID;
+    const Query     = Appwrite.Query;
+
+    // ================================================================
+    // الحالة العامة
+    // ================================================================
+    let state = {
+      settings: {
+        storeName: 'Cashier Mohamed Ayman Store',
+        phone: '',
+        address: '',
+        receiptFooter: 'شكراً لتعاملكم معنا',
+        currency: 'ج.م'
+      },
+      settingsDocId: null,
+      categories: [],
+      products: [],
+      sales: []
+    };
+    let currentUser = null;
+    let activeTab   = 'pos';
+    let posCat = 'all', posSub = 'all', posQuery = '';
+    let cart = [];
+
+    // ================================================================
+    // أدوات مساعدة
+    // ================================================================
+    function el(tag, text, cls) {
+      const n = document.createElement(tag);
+      if (text != null) n.textContent = String(text);
+      if (cls) n.className = cls;
+      return n;
+    }
+    function safeParse(str, fallback) {
+      try { return JSON.parse(str); } catch { return fallback; }
+    }
+
+    // ================================================================
+    // جلب البيانات
+    // ================================================================
+    async function fetchSettings() {
+      try {
+        const res = await databases.listDocuments(DATABASE_ID, 'settings', [Query.limit(1)]);
+        if (res.documents.length > 0) {
+          const d = res.documents[0];
+          state.settingsDocId = d.$id;
+          state.settings = {
+            storeName: d.storeName || state.settings.storeName,
+            phone: d.phone || '',
+            address: d.address || '',
+            receiptFooter: d.receiptFooter || '',
+            currency: d.currency || 'ج.م'
+          };
+        } else {
+          const created = await databases.createDocument(DATABASE_ID, 'settings', ID.unique(), {
+            storeName: state.settings.storeName,
+            phone: state.settings.phone,
+            address: state.settings.address,
+            receiptFooter: state.settings.receiptFooter,
+            currency: state.settings.currency
+          });
+          state.settingsDocId = created.$id;
+        }
+      } catch (e) {
+        console.warn('تعذر جلب الإعدادات:', e.message);
+      }
+    }
+    async function fetchCategories() {
+      const res = await databases.listDocuments(DATABASE_ID, 'categories', [Query.limit(200)]);
+      state.categories = res.documents.map(d => ({
+        ...d,
+        subcategories: typeof d.subcategories === 'string'
+          ? safeParse(d.subcategories, [])
+          : (d.subcategories || [])
+      }));
+    }
+    async function fetchProducts() {
+      const res = await databases.listDocuments(DATABASE_ID, 'products', [Query.limit(500)]);
+      state.products = res.documents;
+    }
+    async function fetchSales() {
+      const res = await databases.listDocuments(DATABASE_ID, 'sales', [Query.orderDesc('$createdAt'), Query.limit(100)]);
+      state.sales = res.documents.map(d => ({
+        ...d,
+        items: typeof d.items === 'string' ? safeParse(d.items, []) : (d.items || [])
+      }));
+    }
+    async function loadAllData() {
+      await fetchSettings();
+      await Promise.all([fetchCategories(), fetchProducts(), fetchSales()]);
+    }
+
+    // ================================================================
+    // المصادقة
+    // ================================================================
+    async function initLogin() {
+      document.getElementById('login-title').textContent = state.settings.storeName;
+      try {
+        const u = await account.get();
+        await handleLoggedInUser(u);
+      } catch (_) {}
+    }
+
+    document.getElementById('login-btn').onclick = async () => {
+      const email = document.getElementById('login-user').value.trim();
+      const pass  = document.getElementById('login-pass').value;
+      const err   = document.getElementById('login-err');
+      err.classList.add('hidden');
+      try {
+        await account.createEmailPasswordSession({ email, password: pass });
+        const u = await account.get();
+        await handleLoggedInUser(u);
+      } catch (e) {
+        err.textContent = 'تعذر تسجيل الدخول: ' + (e.message || 'بيانات خاطئة');
+        err.classList.remove('hidden');
+      }
+    };
+
+    async function handleLoggedInUser(user) {
+      currentUser = {
+        id: user.$id,
+        name: user.name || user.email,
+        email: user.email,
+        role: (user.labels || []).includes('admin') ? 'admin' : 'employee'
+      };
+      await loadAllData();
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('side-store-name').textContent = state.settings.storeName;
+      document.getElementById('side-user-role').textContent =
+        currentUser.name + (currentUser.role === 'admin' ? ' (مدير)' : ' (موظف)');
+      document.querySelectorAll('.admin-only').forEach(b =>
+        b.classList.toggle('hidden', currentUser.role !== 'admin'));
+      switchTab('pos');
+    }
+
+    document.getElementById('logout-btn').onclick = async () => {
+      try { await account.deleteSession('current'); } catch (_) {}
+      currentUser = null;
+      cart = [];
+      state.categories = []; state.products = []; state.sales = [];
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('login-pass').value = '';
+      initLogin();
+    };
+
+    // ================================================================
+    // التنقل
+    // ================================================================
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      ['pos','sales','inventory','categories','employees','settings'].forEach(t => {
+        const sec = document.getElementById('tab-' + t);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+      });
+      renderActiveTab();
+    }
+    document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    function renderActiveTab() {
+      if (activeTab === 'pos') renderPos();
+      else if (activeTab === 'sales') renderSales();
+      else if (activeTab === 'inventory') renderInventory();
+      else if (activeTab === 'categories') renderCategories();
+      else if (activeTab === 'employees') renderEmployees();
+      else if (activeTab === 'settings') renderSettings();
+    }
+
+    // ================================================================
+    // نقطة البيع
+    // ================================================================
+    function renderPos() {
+      const catEl = document.getElementById('pos-cats');
+      catEl.replaceChildren();
+      const allBtn = el('button', 'كل الأقسام (' + state.products.length + ')', 'tab' + (posCat === 'all' ? ' active' : ''));
+      allBtn.onclick = () => { posCat = 'all'; posSub = 'all'; renderPos(); };
+      catEl.appendChild(allBtn);
+      state.categories.forEach(c => {
+        const b = el('button', c.name, 'tab' + (posCat === c.$id ? ' active' : ''));
+        b.onclick = () => { posCat = c.$id; posSub = 'all'; renderPos(); };
+        catEl.appendChild(b);
+      });
+
+      const subEl = document.getElementById('pos-subs');
+      subEl.replaceChildren();
+      const activeC = state.categories.find(c => c.$id === posCat);
+      if (activeC) {
+        const sbAll = el('button', 'الكل', 'tab' + (posSub === 'all' ? ' active' : ''));
+        sbAll.onclick = () => { posSub = 'all'; renderPos(); };
+        subEl.appendChild(sbAll);
+        (activeC.subcategories || []).forEach(s => {
+          const sb = el('button', s.name, 'tab' + (posSub === s.id ? ' active' : ''));
+          sb.onclick = () => { posSub = s.id; renderPos(); };
+          subEl.appendChild(sb);
+        });
+      }
+
+      const grid = document.getElementById('pos-grid');
+      grid.replaceChildren();
+      const q = posQuery.trim().toLowerCase();
+      state.products.filter(p => {
+        if (posCat !== 'all' && p.categoryId !== posCat) return false;
+        if (posCat !== 'all' && posSub !== 'all' && p.subcategoryId !== posSub) return false;
+        if (!q) return true;
+        return (p.name||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q);
+      }).forEach(p => {
+        const card = el('div', '', 'prod-card');
+        const meta = el('div', (p.sku||'') + ' · متاح: ' + p.stock);
+        meta.style.fontSize = '11px'; meta.style.color = '#64748b';
+        card.appendChild(meta);
+        card.appendChild(el('strong', p.name));
+        const foot = el('div', '', 'row'); foot.style.justifyContent = 'space-between';
+        foot.appendChild(el('span', p.price + ' ' + state.settings.currency));
+        const addBtn = el('button', p.stock > 0 ? 'إضافة' : 'نفد', 'btn btn-primary');
+        addBtn.disabled = p.stock <= 0;
+        addBtn.onclick = () => {
+          const line = cart.find(c => c.productId === p.$id);
+          if (line) { if (line.qty < p.stock) line.qty++; }
+          else cart.push({ productId: p.$id, qty: 1 });
+          renderCart();
+        };
+        foot.appendChild(addBtn);
+        card.appendChild(foot);
+        grid.appendChild(card);
+      });
+      renderCart();
+    }
+
+    function renderCart() {
+      const box = document.getElementById('cart-items');
+      box.replaceChildren();
+      let subtotal = 0;
+      cart.forEach((line, idx) => {
+        const p = state.products.find(x => x.$id === line.productId);
+        if (!p) return;
+        subtotal += p.price * line.qty;
+        const row = el('div', '', 'row');
+        row.style.justifyContent = 'space-between';
+        row.style.padding = '6px 0';
+        row.style.borderBottom = '1px solid #f1f5f9';
+        row.appendChild(el('span', p.name + ' ×' + line.qty));
+        const right = el('div', '', 'row');
+        right.appendChild(el('span', (p.price * line.qty) + ' ' + state.settings.currency));
+        const rm = el('button', '×', 'btn');
+        rm.onclick = () => { cart.splice(idx, 1); renderCart(); };
+        right.appendChild(rm);
+        row.appendChild(right);
+        box.appendChild(row);
+      });
+      const disc = Math.min(Number(document.getElementById('cart-discount').value) || 0, subtotal);
+      document.getElementById('cart-net').textContent = (subtotal - disc) + ' ' + state.settings.currency;
+    }
+
+    document.getElementById('pos-search').oninput = (e) => { posQuery = e.target.value; renderPos(); };
+    document.getElementById('cart-discount').oninput = () => renderCart();
+
+    // ================================================================
+    // إتمام البيع
+    // ================================================================
+    document.getElementById('checkout-btn').onclick = async () => {
+      if (!cart.length || !currentUser) return;
+      const btn = document.getElementById('checkout-btn');
+      btn.disabled = true;
+      try {
+        const items = [];
+        let subtotal = 0;
+        for (const line of cart) {
+          const p = state.products.find(x => x.$id === line.productId);
+          if (!p || p.stock < line.qty) { alert('كمية غير كافية: ' + p.name); btn.disabled = false; return; }
+          subtotal += p.price * line.qty;
+          items.push({ name: p.name, qty: line.qty, price: p.price, total: p.price * line.qty });
+        }
+        const disc = Math.min(Number(document.getElementById('cart-discount').value) || 0, subtotal);
+        const total = subtotal - disc;
+        const invoiceNumber = 'INV-' + Date.now().toString().slice(-6);
+
+        const saleDoc = await databases.createDocument(DATABASE_ID, 'sales', ID.unique(), {
+          invoiceNumber,
+          cashierName: currentUser.name,
+          items: JSON.stringify(items),
+          total,
+          createdAt: new Date().toISOString()
+        });
+
+        for (const line of cart) {
+          const p = state.products.find(x => x.$id === line.productId);
+          const newStock = Math.max(0, p.stock - line.qty);
+          await databases.updateDocument(DATABASE_ID, 'products', p.$id, { stock: newStock });
+          p.stock = newStock;
+        }
+
+        const receiptSale = {
+          invoiceNumber, cashierName: currentUser.name, items, total,
+          createdAt: saleDoc.createdAt || new Date().toISOString()
+        };
+        state.sales.unshift(receiptSale);
+
+        cart = [];
+        document.getElementById('cart-discount').value = '0';
+        renderPos();
+        showReceipt(receiptSale);
+      } catch (e) {
+        alert('فشل إتمام البيع: ' + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    // ================================================================
+    // الفاتورة
+    // ================================================================
+    function showReceipt(sale) {
+      document.getElementById('rec-store').textContent = state.settings.storeName;
+      document.getElementById('rec-meta').textContent =
+        (state.settings.address || '') + ' · ' + (state.settings.phone || '');
+      document.getElementById('rec-info').textContent =
+        'فاتورة: ' + sale.invoiceNumber + ' | الكاشير: ' + sale.cashierName;
+      const list = document.getElementById('rec-items');
+      list.replaceChildren();
+      (sale.items || []).forEach(i => {
+        const r = el('div', '', 'row'); r.style.justifyContent = 'space-between';
+        r.appendChild(el('span', i.name + ' (×' + i.qty + ')'));
+        r.appendChild(el('span', i.total + ' ' + state.settings.currency));
+        list.appendChild(r);
+      });
+      const tot = document.getElementById('rec-total');
+      tot.replaceChildren(
+        el('span', 'الإجمالي'),
+        el('span', sale.total + ' ' + state.settings.currency)
+      );
+      document.getElementById('rec-footer').textContent = state.settings.receiptFooter || '';
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+    document.getElementById('close-rec').onclick =
+      () => document.getElementById('receipt-modal').classList.add('hidden');
+
+    // ================================================================
+    // سجل المبيعات
+    // ================================================================
+    function renderSales() {
+      const tb = document.getElementById('sales-tbody');
+      tb.replaceChildren();
+      state.sales.forEach(s => {
+        const tr = document.createElement('tr');
+        tr.appendChild(el('td', s.invoiceNumber));
+        tr.appendChild(el('td', s.cashierName));
+        tr.appendChild(el('td', (s.items || []).map(i => i.name + ' ×' + i.qty).join('، ')));
+        tr.appendChild(el('td', s.total + ' ' + state.settings.currency));
+        const tdBtn = document.createElement('td');
+        const b = el('button', 'طباعة', 'btn');
+        b.onclick = () => showReceipt(s);
+        tdBtn.appendChild(b); tr.appendChild(tdBtn);
+        tb.appendChild(tr);
+      });
+    }
+
+    // ================================================================
+    // المخزون
+    // ================================================================
+    function renderInventory() {
+      const catSel = document.getElementById('new-p-cat');
+      const subSel = document.getElementById('new-p-sub');
+      catSel.replaceChildren();
+      state.categories.forEach(c => {
+        const o = el('option', c.name); o.value = c.$id; catSel.appendChild(o);
+      });
+      function fillSub() {
+        subSel.replaceChildren();
+        const c = state.categories.find(x => x.$id === catSel.value);
+        (c ? c.subcategories : []).forEach(s => {
+          const o = el('option', s.name); o.value = s.id; subSel.appendChild(o);
+        });
+      }
+      catSel.onchange = fillSub; fillSub();
+
+      const tb = document.getElementById('inv-tbody');
+      tb.replaceChildren();
+      state.products.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.appendChild(el('td', p.name + ' (' + p.sku + ')'));
+        const cat = state.categories.find(c => c.$id === p.categoryId);
+        tr.appendChild(el('td', cat ? cat.name : '—'));
+        const tdPrice = document.createElement('td');
+        const priceIn = document.createElement('input');
+        priceIn.type = 'number'; priceIn.value = p.price; priceIn.style.width = '90px';
+        priceIn.onchange = async () => {
+          const v = Number(priceIn.value) || 0;
+          try { await databases.updateDocument(DATABASE_ID, 'products', p.$id, { price: v }); p.price = v; }
+          catch (e) { alert('فشل تحديث السعر: ' + e.message); }
+        };
+        tdPrice.appendChild(priceIn); tr.appendChild(tdPrice);
+        const tdStock = document.createElement('td');
+        const stockIn = document.createElement('input');
+        stockIn.type = 'number'; stockIn.value = p.stock; stockIn.style.width = '70px';
+        stockIn.onchange = async () => {
+          const v = Math.max(0, parseInt(stockIn.value, 10) || 0);
+          try { await databases.updateDocument(DATABASE_ID, 'products', p.$id, { stock: v }); p.stock = v; }
+          catch (e) { alert('فشل تحديث المخزون: ' + e.message); }
+        };
+        tdStock.appendChild(stockIn); tr.appendChild(tdStock);
+        const tdDel = document.createElement('td');
+        const del = el('button', 'حذف', 'btn btn-danger');
+        del.onclick = async () => {
+          if (!confirm('تأكيد حذف ' + p.name + '؟')) return;
+          try { await databases.deleteDocument(DATABASE_ID, 'products', p.$id); renderInventory(); }
+          catch (e) { alert('فشل الحذف: ' + e.message); }
+        };
+        tdDel.appendChild(del); tr.appendChild(tdDel);
+        tb.appendChild(tr);
+      });
+    }
+
+    document.getElementById('add-p-btn').onclick = async () => {
+      const name = document.getElementById('new-p-name').value.trim();
+      const price = Number(document.getElementById('new-p-price').value);
+      const stock = parseInt(document.getElementById('new-p-stock').value, 10);
+      if (!name || !Number.isFinite(price)) return;
+      try {
+        await databases.createDocument(DATABASE_ID, 'products', ID.unique(), {
+          name,
+          sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
+          categoryId: document.getElementById('new-p-cat').value,
+          subcategoryId: document.getElementById('new-p-sub').value,
+          price,
+          stock: Number.isInteger(stock) ? stock : 0
+        });
+        document.getElementById('new-p-name').value = '';
+        document.getElementById('new-p-sku').value = '';
+        document.getElementById('new-p-price').value = '';
+        document.getElementById('new-p-stock').value = '';
+        await fetchProducts();
+        renderInventory();
+      } catch (e) { alert('فشل إضافة المنتج: ' + e.message); }
+    };
+
+    // ================================================================
+    // الأقسام
+    // ================================================================
+    function renderCategories() {
+      const box = document.getElementById('cats-manage');
+      box.replaceChildren();
+      state.categories.forEach(cat => {
+        const card = el('div', '', 'card');
+        const head = el('div', '', 'row');
+        head.style.justifyContent = 'space-between';
+        head.appendChild(el('strong', cat.name));
+        const delC = el('button', 'حذف القسم', 'btn btn-danger');
+        delC.onclick = async () => {
+          if (!confirm('حذف القسم ' + cat.name + '؟')) return;
+          try { await databases.deleteDocument(DATABASE_ID, 'categories', cat.$id); await fetchCategories(); renderCategories(); }
+          catch (e) { alert('فشل الحذف: ' + e.message); }
+        };
+        head.appendChild(delC); card.appendChild(head);
+
+        const subs = el('div', ''); subs.style.margin = '10px 0';
+        (cat.subcategories || []).forEach((s, sIdx) => {
+          const r = el('div', '', 'row');
+          r.style.justifyContent = 'space-between'; r.style.padding = '4px 0';
+          r.appendChild(el('span', s.name));
+          const ds = el('button', 'حذف', 'btn');
+          ds.onclick = async () => {
+            if ((cat.subcategories || []).length <= 1) return;
+            const newSubs = cat.subcategories.filter((_, i) => i !== sIdx);
+            try {
+              await databases.updateDocument(DATABASE_ID, 'categories', cat.$id, {
+                subcategories: JSON.stringify(newSubs)
+              });
+              await fetchCategories(); renderCategories();
+            } catch (e) { alert('فشل الحذف: ' + e.message); }
+          };
+          r.appendChild(ds); subs.appendChild(r);
+        });
+        card.appendChild(subs);
+
+        const addRow = el('div', '', 'row');
+        const subIn = document.createElement('input');
+        subIn.placeholder = 'قسم فرعي جديد';
+        const subBtn = el('button', '+ فرع', 'btn btn-primary');
+        subBtn.onclick = async () => {
+          if (!subIn.value.trim()) return;
+          const newSubs = [...(cat.subcategories || []), { id: 'sub-' + Date.now(), name: subIn.value.trim() }];
+          try {
+            await databases.updateDocument(DATABASE_ID, 'categories', cat.$id, {
+              subcategories: JSON.stringify(newSubs)
+            });
+            await fetchCategories(); renderCategories();
+          } catch (e) { alert('فشل الإضافة: ' + e.message); }
+        };
+        addRow.appendChild(subIn); addRow.appendChild(subBtn);
+        card.appendChild(addRow);
+        box.appendChild(card);
+      });
+    }
+
+    document.getElementById('add-cat-btn').onclick = async () => {
+      const name = document.getElementById('new-cat-name').value.trim();
+      const sub = document.getElementById('new-cat-sub').value.trim() || 'عام';
+      if (!name) return;
+      try {
+        await databases.createDocument(DATABASE_ID, 'categories', ID.unique(), {
+          name,
+          subcategories: JSON.stringify([{ id: 'sub-' + Date.now(), name: sub }])
+        });
+        document.getElementById('new-cat-name').value = '';
+        document.getElementById('new-cat-sub').value = '';
+        await fetchCategories(); renderCategories();
+      } catch (e) { alert('فشل إضافة القسم: ' + e.message); }
+    };
+
+    // ================================================================
+    // الموظفين
+    // ================================================================
+    function renderEmployees() {
+      const box = document.getElementById('emp-list');
+      box.replaceChildren();
+      const p1 = el('p', 'لإنشاء حسابات الموظفين: افتح لوحة تحكم Appwrite → Auth → Create User، ثم أضف Label باسم employee. سيتمكنون من تسجيل الدخول مباشرة.');
+      p1.style.fontSize = '13px'; p1.style.color = '#475569';
+      box.appendChild(p1);
+    }
+    document.getElementById('add-emp-btn').onclick = () => {
+      alert('لأسباب أمنية، أنشئ حسابات الموظفين من لوحة تحكم Appwrite → Auth → Create User، ثم أضف Label: employee');
+    };
+
+    // ================================================================
+    // إعدادات المتجر
+    // ================================================================
+    function renderSettings() {
+      const box = document.getElementById('settings-form');
+      box.replaceChildren();
+
+      const fields = [
+        { key: 'storeName', label: 'اسم المتجر' },
+        { key: 'phone', label: 'رقم الهاتف' },
+        { key: 'address', label: 'العنوان' },
+        { key: 'receiptFooter', label: 'تذييل الفاتورة' },
+        { key: 'currency', label: 'العملة' }
+      ];
+
+      const inputs = {};
+      fields.forEach(f => {
+        const wrap = el('div', '');
+        wrap.style.marginBottom = '10px';
+        wrap.appendChild(el('label', f.label));
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = state.settings[f.key] || '';
+        wrap.appendChild(inp);
+        box.appendChild(wrap);
+        inputs[f.key] = inp;
+      });
+
+      const saveBtn = el('button', 'حفظ الإعدادات', 'btn btn-primary');
+      saveBtn.style.width = '100%';
+      saveBtn.onclick = async () => {
+        saveBtn.disabled = true;
+        try {
+          const payload = {};
+          fields.forEach(f => payload[f.key] = inputs[f.key].value.trim());
+          if (state.settingsDocId) {
+            await databases.updateDocument(DATABASE_ID, 'settings', state.settingsDocId, payload);
+          } else {
+            const created = await databases.createDocument(DATABASE_ID, 'settings', ID.unique(), payload);
+            state.settingsDocId = created.$id;
+          }
+          Object.assign(state.settings, payload);
+          document.getElementById('side-store-name').textContent = state.settings.storeName;
+          document.getElementById('login-title').textContent = state.settings.storeName;
+          alert('تم حفظ الإعدادات بنجاح ✅');
+        } catch (e) {
+          alert('فشل الحفظ: ' + e.message);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      };
+      box.appendChild(saveBtn);
+    }
+
+    // ================================================================
+    // تشغيل
+    // ================================================================
+    initLogin();
+  </script>
+</body>
+</html>
