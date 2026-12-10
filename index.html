@@ -45,10 +45,10 @@
 <body>
   <div id="login-view" class="login-wrap">
     <div class="card login-card">
-      <h2 id="login-title" style="margin:0 0 4px 0;font-size:18px"></h2>
+      <h2 id="login-title" style="margin:0 0 4px 0;font-size:18px">Cashier Mohamed Ayman Store</h2>
       <p style="margin:0 0 16px 0;font-size:12px;color:#64748b">تسجيل الدخول مطلوب للوصول إلى الكاشير والمخزون</p>
       <div id="signin-box">
-        <div style="margin-top:10px"><label>البريد الإلكتروني</label><input id="login-user" type="email" dir="ltr" /></div>
+        <div style="margin-top:10px"><label>البريد الإلكتروني</label><input id="login-user" type="email" dir="ltr" placeholder="example@mail.com" /></div>
         <div style="margin-top:10px"><label>كلمة المرور</label><input id="login-pass" type="password" dir="ltr" /></div>
         <div id="login-err" class="error hidden"></div>
         <button id="login-btn" class="btn btn-primary" style="width:100%;margin-top:12px">تسجيل الدخول</button>
@@ -170,14 +170,25 @@
     </div>
   </div>
 
+  <!-- Eruda: Console داخل الصفحة للهاتف -->
+  <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
+  <script>eruda.init();</script>
+  <!-- Appwrite SDK -->
   <script src="https://cdn.jsdelivr.net/npm/appwrite@24.1.0"></script>
+
   <script>
-    // ================================================================
+    // ============================================================
     // إعدادات Appwrite
-    // ================================================================
+    // ============================================================
     const APPWRITE_ENDPOINT   = 'https://nyc.cloud.appwrite.io/v1';
     const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
     const DATABASE_ID         = '6b1aa6dc0005efe53611';
+
+    // تحقق من تحميل SDK فوراً
+    if (typeof Appwrite === 'undefined') {
+      document.getElementById('login-err').textContent = 'خطأ: مكتبة Appwrite لم تُحمّل. تحقق من الإنترنت.';
+      document.getElementById('login-err').classList.remove('hidden');
+    }
 
     const client = new Appwrite.Client()
       .setEndpoint(APPWRITE_ENDPOINT)
@@ -188,9 +199,9 @@
     const ID        = Appwrite.ID;
     const Query     = Appwrite.Query;
 
-    // ================================================================
-    // الحالة العامة
-    // ================================================================
+    // ============================================================
+    // الحالة
+    // ============================================================
     let state = {
       settings: {
         storeName: 'Cashier Mohamed Ayman Store',
@@ -209,9 +220,6 @@
     let posCat = 'all', posSub = 'all', posQuery = '';
     let cart = [];
 
-    // ================================================================
-    // أدوات مساعدة
-    // ================================================================
     function el(tag, text, cls) {
       const n = document.createElement(tag);
       if (text != null) n.textContent = String(text);
@@ -222,9 +230,9 @@
       try { return JSON.parse(str); } catch { return fallback; }
     }
 
-    // ================================================================
+    // ============================================================
     // جلب البيانات
-    // ================================================================
+    // ============================================================
     async function fetchSettings() {
       try {
         const res = await databases.listDocuments(DATABASE_ID, 'settings', [Query.limit(1)]);
@@ -248,17 +256,14 @@
           });
           state.settingsDocId = created.$id;
         }
-      } catch (e) {
-        console.warn('تعذر جلب الإعدادات:', e.message);
-      }
+      } catch (e) { console.warn('fetchSettings:', e.message); }
     }
     async function fetchCategories() {
       const res = await databases.listDocuments(DATABASE_ID, 'categories', [Query.limit(200)]);
       state.categories = res.documents.map(d => ({
         ...d,
         subcategories: typeof d.subcategories === 'string'
-          ? safeParse(d.subcategories, [])
-          : (d.subcategories || [])
+          ? safeParse(d.subcategories, []) : (d.subcategories || [])
       }));
     }
     async function fetchProducts() {
@@ -277,29 +282,49 @@
       await Promise.all([fetchCategories(), fetchProducts(), fetchSales()]);
     }
 
-    // ================================================================
+    // ============================================================
     // المصادقة
-    // ================================================================
+    // ============================================================
     async function initLogin() {
       document.getElementById('login-title').textContent = state.settings.storeName;
       try {
         const u = await account.get();
         await handleLoggedInUser(u);
-      } catch (_) {}
+      } catch (_) { /* لا توجد جلسة */ }
     }
 
     document.getElementById('login-btn').onclick = async () => {
+      const err = document.getElementById('login-err');
+      err.classList.add('hidden');
       const email = document.getElementById('login-user').value.trim();
       const pass  = document.getElementById('login-pass').value;
-      const err   = document.getElementById('login-err');
-      err.classList.add('hidden');
+
+      if (!email || !pass) {
+        err.textContent = 'أدخل البريد وكلمة المرور';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (typeof Appwrite === 'undefined') {
+        err.textContent = 'مكتبة Appwrite لم تُحمّل، تحقق من الإنترنت';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true;
+      btn.textContent = 'جاري الدخول...';
+
       try {
         await account.createEmailPasswordSession({ email, password: pass });
         const u = await account.get();
         await handleLoggedInUser(u);
       } catch (e) {
-        err.textContent = 'تعذر تسجيل الدخول: ' + (e.message || 'بيانات خاطئة');
+        console.error('Login error:', e);
+        err.textContent = 'تعذر تسجيل الدخول: ' + (e.message || 'خطأ غير معروف');
         err.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'تسجيل الدخول';
       }
     };
 
@@ -329,12 +354,11 @@
       document.getElementById('app-view').classList.add('hidden');
       document.getElementById('login-view').classList.remove('hidden');
       document.getElementById('login-pass').value = '';
-      initLogin();
     };
 
-    // ================================================================
+    // ============================================================
     // التنقل
-    // ================================================================
+    // ============================================================
     function switchTab(tab) {
       activeTab = tab;
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -355,9 +379,9 @@
       else if (activeTab === 'settings') renderSettings();
     }
 
-    // ================================================================
+    // ============================================================
     // نقطة البيع
-    // ================================================================
+    // ============================================================
     function renderPos() {
       const catEl = document.getElementById('pos-cats');
       catEl.replaceChildren();
@@ -408,8 +432,7 @@
           else cart.push({ productId: p.$id, qty: 1 });
           renderCart();
         };
-        foot.appendChild(addBtn);
-        card.appendChild(foot);
+        foot.appendChild(addBtn); card.appendChild(foot);
         grid.appendChild(card);
       });
       renderCart();
@@ -432,8 +455,7 @@
         right.appendChild(el('span', (p.price * line.qty) + ' ' + state.settings.currency));
         const rm = el('button', '×', 'btn');
         rm.onclick = () => { cart.splice(idx, 1); renderCart(); };
-        right.appendChild(rm);
-        row.appendChild(right);
+        right.appendChild(rm); row.appendChild(right);
         box.appendChild(row);
       });
       const disc = Math.min(Number(document.getElementById('cart-discount').value) || 0, subtotal);
@@ -443,16 +465,15 @@
     document.getElementById('pos-search').oninput = (e) => { posQuery = e.target.value; renderPos(); };
     document.getElementById('cart-discount').oninput = () => renderCart();
 
-    // ================================================================
+    // ============================================================
     // إتمام البيع
-    // ================================================================
+    // ============================================================
     document.getElementById('checkout-btn').onclick = async () => {
       if (!cart.length || !currentUser) return;
       const btn = document.getElementById('checkout-btn');
       btn.disabled = true;
       try {
-        const items = [];
-        let subtotal = 0;
+        const items = []; let subtotal = 0;
         for (const line of cart) {
           const p = state.products.find(x => x.$id === line.productId);
           if (!p || p.stock < line.qty) { alert('كمية غير كافية: ' + p.name); btn.disabled = false; return; }
@@ -464,10 +485,8 @@
         const invoiceNumber = 'INV-' + Date.now().toString().slice(-6);
 
         const saleDoc = await databases.createDocument(DATABASE_ID, 'sales', ID.unique(), {
-          invoiceNumber,
-          cashierName: currentUser.name,
-          items: JSON.stringify(items),
-          total,
+          invoiceNumber, cashierName: currentUser.name,
+          items: JSON.stringify(items), total,
           createdAt: new Date().toISOString()
         });
 
@@ -483,21 +502,19 @@
           createdAt: saleDoc.createdAt || new Date().toISOString()
         };
         state.sales.unshift(receiptSale);
-
         cart = [];
         document.getElementById('cart-discount').value = '0';
         renderPos();
         showReceipt(receiptSale);
       } catch (e) {
         alert('فشل إتمام البيع: ' + e.message);
-      } finally {
-        btn.disabled = false;
-      }
+        console.error(e);
+      } finally { btn.disabled = false; }
     };
 
-    // ================================================================
+    // ============================================================
     // الفاتورة
-    // ================================================================
+    // ============================================================
     function showReceipt(sale) {
       document.getElementById('rec-store').textContent = state.settings.storeName;
       document.getElementById('rec-meta').textContent =
@@ -513,19 +530,17 @@
         list.appendChild(r);
       });
       const tot = document.getElementById('rec-total');
-      tot.replaceChildren(
-        el('span', 'الإجمالي'),
-        el('span', sale.total + ' ' + state.settings.currency)
-      );
+      tot.replaceChildren(el('span', 'الإجمالي'),
+        el('span', sale.total + ' ' + state.settings.currency));
       document.getElementById('rec-footer').textContent = state.settings.receiptFooter || '';
       document.getElementById('receipt-modal').classList.remove('hidden');
     }
     document.getElementById('close-rec').onclick =
       () => document.getElementById('receipt-modal').classList.add('hidden');
 
-    // ================================================================
+    // ============================================================
     // سجل المبيعات
-    // ================================================================
+    // ============================================================
     function renderSales() {
       const tb = document.getElementById('sales-tbody');
       tb.replaceChildren();
@@ -543,9 +558,9 @@
       });
     }
 
-    // ================================================================
+    // ============================================================
     // المخزون
-    // ================================================================
+    // ============================================================
     function renderInventory() {
       const catSel = document.getElementById('new-p-cat');
       const subSel = document.getElementById('new-p-sub');
@@ -603,7 +618,7 @@
       const name = document.getElementById('new-p-name').value.trim();
       const price = Number(document.getElementById('new-p-price').value);
       const stock = parseInt(document.getElementById('new-p-stock').value, 10);
-      if (!name || !Number.isFinite(price)) return;
+      if (!name || !Number.isFinite(price)) { alert('أدخل اسم المنتج والسعر'); return; }
       try {
         await databases.createDocument(DATABASE_ID, 'products', ID.unique(), {
           name,
@@ -619,12 +634,12 @@
         document.getElementById('new-p-stock').value = '';
         await fetchProducts();
         renderInventory();
-      } catch (e) { alert('فشل إضافة المنتج: ' + e.message); }
+      } catch (e) { alert('فشل إضافة المنتج: ' + e.message); console.error(e); }
     };
 
-    // ================================================================
+    // ============================================================
     // الأقسام
-    // ================================================================
+    // ============================================================
     function renderCategories() {
       const box = document.getElementById('cats-manage');
       box.replaceChildren();
@@ -684,7 +699,7 @@
     document.getElementById('add-cat-btn').onclick = async () => {
       const name = document.getElementById('new-cat-name').value.trim();
       const sub = document.getElementById('new-cat-sub').value.trim() || 'عام';
-      if (!name) return;
+      if (!name) { alert('أدخل اسم القسم'); return; }
       try {
         await databases.createDocument(DATABASE_ID, 'categories', ID.unique(), {
           name,
@@ -696,27 +711,26 @@
       } catch (e) { alert('فشل إضافة القسم: ' + e.message); }
     };
 
-    // ================================================================
+    // ============================================================
     // الموظفين
-    // ================================================================
+    // ============================================================
     function renderEmployees() {
       const box = document.getElementById('emp-list');
       box.replaceChildren();
-      const p1 = el('p', 'لإنشاء حسابات الموظفين: افتح لوحة تحكم Appwrite → Auth → Create User، ثم أضف Label باسم employee. سيتمكنون من تسجيل الدخول مباشرة.');
+      const p1 = el('p', 'لإنشاء حسابات الموظفين: Appwrite Console → Auth → Create User، ثم أضف Label: employee');
       p1.style.fontSize = '13px'; p1.style.color = '#475569';
       box.appendChild(p1);
     }
     document.getElementById('add-emp-btn').onclick = () => {
-      alert('لأسباب أمنية، أنشئ حسابات الموظفين من لوحة تحكم Appwrite → Auth → Create User، ثم أضف Label: employee');
+      alert('أنشئ حسابات الموظفين من Appwrite Console → Auth → Create User، ثم أضف Label: employee');
     };
 
-    // ================================================================
+    // ============================================================
     // إعدادات المتجر
-    // ================================================================
+    // ============================================================
     function renderSettings() {
       const box = document.getElementById('settings-form');
       box.replaceChildren();
-
       const fields = [
         { key: 'storeName', label: 'اسم المتجر' },
         { key: 'phone', label: 'رقم الهاتف' },
@@ -724,7 +738,6 @@
         { key: 'receiptFooter', label: 'تذييل الفاتورة' },
         { key: 'currency', label: 'العملة' }
       ];
-
       const inputs = {};
       fields.forEach(f => {
         const wrap = el('div', '');
@@ -733,11 +746,9 @@
         const inp = document.createElement('input');
         inp.type = 'text';
         inp.value = state.settings[f.key] || '';
-        wrap.appendChild(inp);
-        box.appendChild(wrap);
+        wrap.appendChild(inp); box.appendChild(wrap);
         inputs[f.key] = inp;
       });
-
       const saveBtn = el('button', 'حفظ الإعدادات', 'btn btn-primary');
       saveBtn.style.width = '100%';
       saveBtn.onclick = async () => {
@@ -753,20 +764,16 @@
           }
           Object.assign(state.settings, payload);
           document.getElementById('side-store-name').textContent = state.settings.storeName;
-          document.getElementById('login-title').textContent = state.settings.storeName;
-          alert('تم حفظ الإعدادات بنجاح ✅');
-        } catch (e) {
-          alert('فشل الحفظ: ' + e.message);
-        } finally {
-          saveBtn.disabled = false;
-        }
+          alert('تم حفظ الإعدادات ✅');
+        } catch (e) { alert('فشل الحفظ: ' + e.message); }
+        finally { saveBtn.disabled = false; }
       };
       box.appendChild(saveBtn);
     }
 
-    // ================================================================
+    // ============================================================
     // تشغيل
-    // ================================================================
+    // ============================================================
     initLogin();
   </script>
 </body>
