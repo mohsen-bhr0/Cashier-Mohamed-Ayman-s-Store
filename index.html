@@ -219,10 +219,7 @@
           let subs = d.subcategories;
           if (typeof subs === 'string') subs = safeParse(subs, []);
           if (!Array.isArray(subs)) subs = [];
-          
-          // تحويل النصوص العادية إلى كائنات لتوحيد الشكل
           subs = subs.map(s => typeof s === 'string' ? { id: 'sub-' + Math.random(), name: s } : s);
-          
           return { ...d, subcategories: subs };
         });
       } catch (e) { console.warn('categories:', e.message); }
@@ -343,10 +340,10 @@
         if (posCat !== 'all' && p.categoryId !== posCat) return false;
         if (posCat !== 'all' && posSub !== 'all' && p.subcategoryId !== posSub) return false;
         if (!q) return true;
-        return (p.name||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q);
+        return (p.name||'').toLowerCase().includes(q) || (p.sku||p.suk||'').toLowerCase().includes(q);
       }).forEach(p => {
         const card = el('div', '', 'prod-card');
-        const meta = el('div', (p.sku||'') + ' · متاح: ' + p.stock);
+        const meta = el('div', (p.sku || p.suk || '') + ' · متاح: ' + p.stock);
         meta.style.fontSize = '11px'; meta.style.color = '#64748b';
         card.appendChild(meta); card.appendChild(el('strong', p.name));
         const foot = el('div', '', 'row'); foot.style.justifyContent = 'space-between';
@@ -453,7 +450,7 @@
       const tb = document.getElementById('inv-tbody'); tb.replaceChildren();
       state.products.forEach(p => {
         const tr = document.createElement('tr');
-        tr.appendChild(el('td', p.name + ' (' + p.sku + ')'));
+        tr.appendChild(el('td', p.name + ' (' + (p.sku || p.suk || '') + ')'));
         const cat = state.categories.find(c => c.$id === p.categoryId);
         tr.appendChild(el('td', cat ? cat.name : '—'));
         const tdPrice = document.createElement('td'); const priceIn = document.createElement('input');
@@ -476,8 +473,11 @@
       const stock = parseInt(document.getElementById('new-p-stock').value, 10);
       if (!name || !Number.isFinite(price)) { alert('أدخل الاسم والسعر'); return; }
       try {
+        const skuValue = document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4);
         await databases.createDocument(DATABASE_ID, COL_PRODUCTS, ID.unique(), {
-          name, sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
+          name, 
+          sku: skuValue, // إرسال كلا الحقلين لضمان نجاح الإضافة
+          suk: skuValue, 
           categoryId: document.getElementById('new-p-cat').value, subcategoryId: document.getElementById('new-p-sub').value,
           price, stock: Number.isInteger(stock) ? stock : 0
         });
@@ -487,7 +487,6 @@
       } catch (e) { alert('فشل الإضافة: ' + e.message); }
     };
 
-    // إصلاح: إرسال النصوص فقط إلى Appwrite
     function renderCategories() {
       const box = document.getElementById('cats-manage'); box.replaceChildren();
       state.categories.forEach(cat => {
@@ -498,10 +497,7 @@
         delC.onclick = async () => { if (!confirm('حذف القسم؟')) return; try { await databases.deleteDocument(DATABASE_ID, COL_CATEGORIES, cat.$id); await loadData(); renderCategories(); } catch (e) { alert(e.message); } };
         head.appendChild(delC); card.appendChild(head);
         const subs = el('div', ''); subs.style.margin = '10px 0';
-        
-        // نأخذ الاسم فقط
         const subNames = (cat.subcategories || []).map(s => s.name);
-        
         subNames.forEach((name, sIdx) => {
           const r = el('div', '', 'row'); r.style.justifyContent = 'space-between'; r.style.padding = '4px 0';
           r.appendChild(el('span', name));
@@ -530,7 +526,6 @@
       const sub = document.getElementById('new-cat-sub').value.trim() || 'عام';
       if (!name) { alert('أدخل اسم القسم'); return; }
       try {
-        // إرسال مصفوفة نصوص
         await databases.createDocument(DATABASE_ID, COL_CATEGORIES, ID.unique(), { 
           name, 
           subcategories: [sub] 
