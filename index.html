@@ -45,11 +45,8 @@
 <body>
   <div id="login-view" class="login-wrap">
     <div class="card login-card">
-      <h2 id="login-title" style="margin:0 0 4px 0;font-size:18px"></h2>
+      <h2 id="login-title" style="margin:0 0 4px 0;font-size:18px">Cashier Store</h2>
       <p style="margin:0 0 16px 0;font-size:12px;color:#64748b">تسجيل الدخول مطلوب للوصول إلى الكاشير والمخزون</p>
-      <div id="setup-box" class="hidden">
-        <!-- تم إخفاء هذا الجزء لأننا نعتمد على Appwrite Auth -->
-      </div>
       <div id="signin-box">
         <div style="margin-top:10px"><label>اسم المستخدم</label><input id="login-user" type="text" value="admin" dir="ltr" /></div>
         <div style="margin-top:10px"><label>كلمة المرور</label><input id="login-pass" type="password" dir="ltr" /></div>
@@ -174,7 +171,15 @@
   <script>
     const APPWRITE_ENDPOINT   = 'https://nyc.cloud.appwrite.io/v1';
     const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
-    const DATABASE_ID         = '6b1aa6dc0005efe53611';
+    
+    // ✅ تم دمج رقم قاعدة البيانات الخاص بك
+    const DATABASE_ID         = '6b1aa6dc0005efe53611'; 
+
+    // ✅ تم دمج أرقام الجداول الخاصة بك
+    const COL_SETTINGS   = 'settings'; // إذا كان لديك رقم آخر لجدول الإعدادات، ضعه هنا
+    const COL_CATEGORIES = '6b1aa8e6000126acfbc3';
+    const COL_PRODUCTS   = '6b1aa7c6002d5c1df0df';
+    const COL_SALES      = '6b1aa94200228e70414f';
 
     let client, account, databases, ID, Query;
     if (typeof Appwrite !== 'undefined') {
@@ -202,10 +207,9 @@
     }
     function safeParse(str, fallback) { try { return JSON.parse(str); } catch { return fallback; } }
 
-    // ---------------- جلب البيانات ----------------
     async function loadData() {
       try {
-        const sRes = await databases.listDocuments(DATABASE_ID, 'settings', [Query.limit(1)]);
+        const sRes = await databases.listDocuments(DATABASE_ID, COL_SETTINGS, [Query.limit(1)]);
         if (sRes.documents.length > 0) {
           const d = sRes.documents[0];
           state.settingsDocId = d.$id;
@@ -214,22 +218,21 @@
       } catch (e) { console.warn('settings:', e.message); }
 
       try {
-        const cRes = await databases.listDocuments(DATABASE_ID, 'categories', [Query.limit(200)]);
+        const cRes = await databases.listDocuments(DATABASE_ID, COL_CATEGORIES, [Query.limit(200)]);
         state.categories = cRes.documents.map(d => ({ ...d, subcategories: typeof d.subcategories === 'string' ? safeParse(d.subcategories, []) : (d.subcategories || []) }));
       } catch (e) { console.warn('categories:', e.message); }
 
       try {
-        const pRes = await databases.listDocuments(DATABASE_ID, 'products', [Query.limit(500)]);
+        const pRes = await databases.listDocuments(DATABASE_ID, COL_PRODUCTS, [Query.limit(500)]);
         state.products = pRes.documents;
       } catch (e) { console.warn('products:', e.message); }
 
       try {
-        const saleRes = await databases.listDocuments(DATABASE_ID, 'sales', [Query.orderDesc('$createdAt'), Query.limit(100)]);
+        const saleRes = await databases.listDocuments(DATABASE_ID, COL_SALES, [Query.orderDesc('$createdAt'), Query.limit(100)]);
         state.sales = saleRes.documents.map(d => ({ ...d, items: typeof d.items === 'string' ? safeParse(d.items, []) : (d.items || []) }));
       } catch (e) { console.warn('sales:', e.message); }
     }
 
-    // ---------------- الدخول ----------------
     async function initLogin() {
       document.getElementById('login-title').textContent = state.settings.storeName;
       if (typeof Appwrite === 'undefined') return;
@@ -245,13 +248,10 @@
       err.classList.add('hidden');
       const inputVal = document.getElementById('login-user').value.trim();
       const pass     = document.getElementById('login-pass').value;
-
       if (!inputVal || !pass) { err.textContent = 'أدخل البيانات أولاً'; err.classList.remove('hidden'); return; }
-
       let finalEmail = inputVal.includes('@') ? inputVal : `${inputVal.replace(/\s+/g, '')}@store.local`;
       const btn = document.getElementById('login-btn');
       btn.disabled = true; btn.textContent = 'جاري الدخول...';
-
       try {
         try { await account.deleteSession('current'); } catch (_) {}
         await account.createEmailPasswordSession({ email: finalEmail, password: pass });
@@ -286,7 +286,6 @@
       document.getElementById('login-btn').textContent = 'تسجيل الدخول';
     };
 
-    // ---------------- التنقل ----------------
     function switchTab(tab) {
       activeTab = tab;
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -306,7 +305,6 @@
       else if (activeTab === 'employees') renderEmployees();
     }
 
-    // ---------------- نقطة البيع ----------------
     function renderPos() {
       const catEl = document.getElementById('pos-cats'); catEl.replaceChildren();
       const allBtn = el('button', 'كل الأقسام', 'tab' + (posCat === 'all' ? ' active' : ''));
@@ -317,7 +315,6 @@
         b.onclick = () => { posCat = c.$id; posSub = 'all'; renderPos(); };
         catEl.appendChild(b);
       });
-
       const subEl = document.getElementById('pos-subs'); subEl.replaceChildren();
       const activeC = state.categories.find(c => c.$id === posCat);
       if (activeC) {
@@ -330,7 +327,6 @@
           subEl.appendChild(sb);
         });
       }
-
       const grid = document.getElementById('pos-grid'); grid.replaceChildren();
       const q = posQuery.trim().toLowerCase();
       state.products.filter(p => {
@@ -378,11 +374,9 @@
     document.getElementById('pos-search').oninput = (e) => { posQuery = e.target.value; renderPos(); };
     document.getElementById('cart-discount').oninput = () => renderCart();
 
-    // ---------------- إتمام البيع ----------------
     document.getElementById('checkout-btn').onclick = async () => {
       if (!cart.length || !currentUser) return;
-      const btn = document.getElementById('checkout-btn');
-      btn.disabled = true;
+      const btn = document.getElementById('checkout-btn'); btn.disabled = true;
       try {
         const items = []; let subtotal = 0;
         for (const line of cart) {
@@ -394,27 +388,20 @@
         const disc = Math.min(Number(document.getElementById('cart-discount').value) || 0, subtotal);
         const total = subtotal - disc;
         const invoiceNumber = 'INV-' + Date.now().toString().slice(-6);
-
-        await databases.createDocument(DATABASE_ID, 'sales', ID.unique(), {
-          invoiceNumber, cashierName: currentUser.name, items: JSON.stringify(items), total, createdAt: new Date().toISOString()
-        });
-
+        await databases.createDocument(DATABASE_ID, COL_SALES, ID.unique(), { invoiceNumber, cashierName: currentUser.name, items: JSON.stringify(items), total, createdAt: new Date().toISOString() });
         for (const line of cart) {
           const p = state.products.find(x => x.$id === line.productId);
           const newStock = Math.max(0, p.stock - line.qty);
-          await databases.updateDocument(DATABASE_ID, 'products', p.$id, { stock: newStock });
+          await databases.updateDocument(DATABASE_ID, COL_PRODUCTS, p.$id, { stock: newStock });
           p.stock = newStock;
         }
-
         const receiptSale = { invoiceNumber, cashierName: currentUser.name, items, total, createdAt: new Date().toISOString() };
         state.sales.unshift(receiptSale);
         cart = []; document.getElementById('cart-discount').value = '0';
         renderPos(); showReceipt(receiptSale);
-      } catch (e) { alert('فشل البيع: ' + e.message); }
-      finally { btn.disabled = false; }
+      } catch (e) { alert('فشل البيع: ' + e.message); } finally { btn.disabled = false; }
     };
 
-    // ---------------- الفاتورة ----------------
     function showReceipt(sale) {
       document.getElementById('rec-store').textContent = state.settings.storeName;
       document.getElementById('rec-meta').textContent = (state.settings.address || '') + ' · ' + (state.settings.phone || '');
@@ -431,7 +418,6 @@
     }
     document.getElementById('close-rec').onclick = () => document.getElementById('receipt-modal').classList.add('hidden');
 
-    // ---------------- المبيعات ----------------
     function renderSales() {
       const tb = document.getElementById('sales-tbody'); tb.replaceChildren();
       state.sales.forEach(s => {
@@ -444,7 +430,6 @@
       });
     }
 
-    // ---------------- المخزون ----------------
     function renderInventory() {
       const catSel = document.getElementById('new-p-cat'); const subSel = document.getElementById('new-p-sub');
       catSel.replaceChildren();
@@ -455,7 +440,6 @@
         (c ? c.subcategories : []).forEach(s => { const o = el('option', s.name); o.value = s.id; subSel.appendChild(o); });
       }
       catSel.onchange = fillSub; fillSub();
-
       const tb = document.getElementById('inv-tbody'); tb.replaceChildren();
       state.products.forEach(p => {
         const tr = document.createElement('tr');
@@ -464,14 +448,14 @@
         tr.appendChild(el('td', cat ? cat.name : '—'));
         const tdPrice = document.createElement('td'); const priceIn = document.createElement('input');
         priceIn.type = 'number'; priceIn.value = p.price; priceIn.style.width = '90px';
-        priceIn.onchange = async () => { const v = Number(priceIn.value) || 0; try { await databases.updateDocument(DATABASE_ID, 'products', p.$id, { price: v }); p.price = v; } catch (e) { alert(e.message); } };
+        priceIn.onchange = async () => { const v = Number(priceIn.value) || 0; try { await databases.updateDocument(DATABASE_ID, COL_PRODUCTS, p.$id, { price: v }); p.price = v; } catch (e) { alert(e.message); } };
         tdPrice.appendChild(priceIn); tr.appendChild(tdPrice);
         const tdStock = document.createElement('td'); const stockIn = document.createElement('input');
         stockIn.type = 'number'; stockIn.value = p.stock; stockIn.style.width = '70px';
-        stockIn.onchange = async () => { const v = Math.max(0, parseInt(stockIn.value, 10) || 0); try { await databases.updateDocument(DATABASE_ID, 'products', p.$id, { stock: v }); p.stock = v; } catch (e) { alert(e.message); } };
+        stockIn.onchange = async () => { const v = Math.max(0, parseInt(stockIn.value, 10) || 0); try { await databases.updateDocument(DATABASE_ID, COL_PRODUCTS, p.$id, { stock: v }); p.stock = v; } catch (e) { alert(e.message); } };
         tdStock.appendChild(stockIn); tr.appendChild(tdStock);
         const tdDel = document.createElement('td'); const del = el('button', 'حذف', 'btn btn-danger');
-        del.onclick = async () => { if (!confirm('تأكيد الحذف؟')) return; try { await databases.deleteDocument(DATABASE_ID, 'products', p.$id); renderInventory(); } catch (e) { alert(e.message); } };
+        del.onclick = async () => { if (!confirm('تأكيد الحذف؟')) return; try { await databases.deleteDocument(DATABASE_ID, COL_PRODUCTS, p.$id); renderInventory(); } catch (e) { alert(e.message); } };
         tdDel.appendChild(del); tr.appendChild(tdDel); tb.appendChild(tr);
       });
     }
@@ -482,19 +466,17 @@
       const stock = parseInt(document.getElementById('new-p-stock').value, 10);
       if (!name || !Number.isFinite(price)) { alert('أدخل الاسم والسعر'); return; }
       try {
-        await databases.createDocument(DATABASE_ID, 'products', ID.unique(), {
+        await databases.createDocument(DATABASE_ID, COL_PRODUCTS, ID.unique(), {
           name, sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
           categoryId: document.getElementById('new-p-cat').value, subcategoryId: document.getElementById('new-p-sub').value,
           price, stock: Number.isInteger(stock) ? stock : 0
         });
-        document.getElementById('new-p-name').value = ''; document.getElementById('new-p-price').value = '';
-        document.getElementById('new-p-stock').value = '';
-        const pRes = await databases.listDocuments(DATABASE_ID, 'products', [Query.limit(500)]);
+        document.getElementById('new-p-name').value = ''; document.getElementById('new-p-price').value = ''; document.getElementById('new-p-stock').value = '';
+        const pRes = await databases.listDocuments(DATABASE_ID, COL_PRODUCTS, [Query.limit(500)]);
         state.products = pRes.documents; renderInventory();
       } catch (e) { alert('فشل الإضافة: ' + e.message); }
     };
 
-    // ---------------- الأقسام ----------------
     function renderCategories() {
       const box = document.getElementById('cats-manage'); box.replaceChildren();
       state.categories.forEach(cat => {
@@ -502,9 +484,8 @@
         const head = el('div', '', 'row'); head.style.justifyContent = 'space-between';
         head.appendChild(el('strong', cat.name));
         const delC = el('button', 'حذف القسم', 'btn btn-danger');
-        delC.onclick = async () => { if (!confirm('حذف القسم؟')) return; try { await databases.deleteDocument(DATABASE_ID, 'categories', cat.$id); await loadData(); renderCategories(); } catch (e) { alert(e.message); } };
+        delC.onclick = async () => { if (!confirm('حذف القسم؟')) return; try { await databases.deleteDocument(DATABASE_ID, COL_CATEGORIES, cat.$id); await loadData(); renderCategories(); } catch (e) { alert(e.message); } };
         head.appendChild(delC); card.appendChild(head);
-        
         const subs = el('div', ''); subs.style.margin = '10px 0';
         (cat.subcategories || []).forEach((s, sIdx) => {
           const r = el('div', '', 'row'); r.style.justifyContent = 'space-between'; r.style.padding = '4px 0';
@@ -512,19 +493,18 @@
           const ds = el('button', 'حذف', 'btn');
           ds.onclick = async () => {
             const newSubs = cat.subcategories.filter((_, i) => i !== sIdx);
-            try { await databases.updateDocument(DATABASE_ID, 'categories', cat.$id, { subcategories: JSON.stringify(newSubs) }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
+            try { await databases.updateDocument(DATABASE_ID, COL_CATEGORIES, cat.$id, { subcategories: JSON.stringify(newSubs) }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
           };
           r.appendChild(ds); subs.appendChild(r);
         });
         card.appendChild(subs);
-
         const addRow = el('div', '', 'row');
         const subIn = document.createElement('input'); subIn.placeholder = 'قسم فرعي جديد';
         const subBtn = el('button', '+ فرع', 'btn btn-primary');
         subBtn.onclick = async () => {
           if (!subIn.value.trim()) return;
           const newSubs = [...(cat.subcategories || []), { id: 'sub-' + Date.now(), name: subIn.value.trim() }];
-          try { await databases.updateDocument(DATABASE_ID, 'categories', cat.$id, { subcategories: JSON.stringify(newSubs) }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
+          try { await databases.updateDocument(DATABASE_ID, COL_CATEGORIES, cat.$id, { subcategories: JSON.stringify(newSubs) }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
         };
         addRow.appendChild(subIn); addRow.appendChild(subBtn); card.appendChild(addRow); box.appendChild(card);
       });
@@ -535,13 +515,12 @@
       const sub = document.getElementById('new-cat-sub').value.trim() || 'عام';
       if (!name) { alert('أدخل اسم القسم'); return; }
       try {
-        await databases.createDocument(DATABASE_ID, 'categories', ID.unique(), { name, subcategories: JSON.stringify([{ id: 'sub-' + Date.now(), name: sub }]) });
+        await databases.createDocument(DATABASE_ID, COL_CATEGORIES, ID.unique(), { name, subcategories: JSON.stringify([{ id: 'sub-' + Date.now(), name: sub }]) });
         document.getElementById('new-cat-name').value = ''; document.getElementById('new-cat-sub').value = '';
         await loadData(); renderCategories();
       } catch (e) { alert('فشل الإضافة: ' + e.message); }
     };
 
-    // ---------------- الموظفين ----------------
     function renderEmployees() {
       const box = document.getElementById('emp-list'); box.replaceChildren();
       const p1 = el('p', 'لإنشاء حسابات الموظفين: Appwrite Console → Auth → Create User، وأضف إيميل وهمي مثل name@store.local');
