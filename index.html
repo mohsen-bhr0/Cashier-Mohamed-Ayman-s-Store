@@ -172,8 +172,6 @@
     const APPWRITE_ENDPOINT   = 'https://nyc.cloud.appwrite.io/v1';
     const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
     const DATABASE_ID         = '6b1aa6dc0005efe53611'; 
-    
-    // تم تحديث رقم جدول الإعدادات بالرقم الخاص بك
     const COL_SETTINGS   = '6b1ac1360001fef3a4fc'; 
     const COL_CATEGORIES = '6b1aa8e6000126acfbc3';
     const COL_PRODUCTS   = '6b1aa7c6002d5c1df0df';
@@ -469,21 +467,53 @@
       });
     }
 
+    // 🔥 الحماية الذكية: إذا لم يوجد categoryId، سيرسله كـ category
     document.getElementById('add-p-btn').onclick = async () => {
       const name = document.getElementById('new-p-name').value.trim();
       const price = Number(document.getElementById('new-p-price').value);
       const stock = parseInt(document.getElementById('new-p-stock').value, 10);
       if (!name || !Number.isFinite(price)) { alert('أدخل الاسم والسعر'); return; }
+      
+      const catId = document.getElementById('new-p-cat').value;
+      const subId = document.getElementById('new-p-sub').value;
+
       try {
         await databases.createDocument(DATABASE_ID, COL_PRODUCTS, ID.unique(), {
-          name, sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
-          categoryId: document.getElementById('new-p-cat').value, subcategoryId: document.getElementById('new-p-sub').value,
-          price, stock: Number.isInteger(stock) ? stock : 0
+          name, 
+          sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
+          categoryId: catId, 
+          subcategoryId: subId,
+          price, 
+          stock: Number.isInteger(stock) ? stock : 0
         });
-        document.getElementById('new-p-name').value = ''; document.getElementById('new-p-price').value = ''; document.getElementById('new-p-stock').value = '';
-        const pRes = await databases.listDocuments(DATABASE_ID, COL_PRODUCTS, [Query.limit(500)]);
-        state.products = pRes.documents; renderInventory();
-      } catch (e) { alert('فشل الإضافة: ' + e.message); }
+      } catch (e) {
+        if (e.message.includes('Unknown attribute')) {
+          // محاولة ثانية باستخدام أسماء بديلة
+          try {
+            await databases.createDocument(DATABASE_ID, COL_PRODUCTS, ID.unique(), {
+              name, 
+              sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
+              category: catId,   // اسم بديل
+              subcategory: subId,// اسم بديل
+              price, 
+              stock: Number.isInteger(stock) ? stock : 0
+            });
+          } catch (err2) {
+            alert('خطأ في الحقول. تأكد من إنشاء حقل categoryId أو category في Appwrite. الخطأ: ' + e.message);
+            return;
+          }
+        } else {
+          alert('فشل الإضافة: ' + e.message);
+          return;
+        }
+      }
+      
+      document.getElementById('new-p-name').value = ''; 
+      document.getElementById('new-p-price').value = ''; 
+      document.getElementById('new-p-stock').value = '';
+      const pRes = await databases.listDocuments(DATABASE_ID, COL_PRODUCTS, [Query.limit(500)]);
+      state.products = pRes.documents; 
+      renderInventory();
     };
 
     function renderCategories() {
