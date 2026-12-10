@@ -70,7 +70,6 @@
         <button class="nav-btn" data-tab="sales">المبيعات اليومية</button>
         <button class="nav-btn admin-only" data-tab="inventory">المخزون والأسعار</button>
         <button class="nav-btn admin-only" data-tab="categories">الأقسام والفروع</button>
-        <button class="nav-btn admin-only" data-tab="employees">حسابات الموظفين</button>
         <button class="nav-btn admin-only" data-tab="settings">إعدادات المتجر</button>
       </div>
       <button id="logout-btn" class="btn" style="width:100%">تسجيل الخروج</button>
@@ -136,20 +135,6 @@
         <div id="cats-manage" class="prod-grid"></div>
       </section>
 
-      <section id="tab-employees" class="hidden">
-        <div class="card" style="margin-bottom:14px">
-          <h3 style="margin:0 0 10px 0">حسابات الموظفين</h3>
-          <div style="font-size:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px">
-            <strong>طريقة إنشاء حساب موظف جديد:</strong><br>
-            1. ادخل إلى Appwrite Console.<br>
-            2. اذهب إلى قسم Auth -> Create User.<br>
-            3. في خانة الإيميل اكتب: <code>اسم_الموظف@store.local</code> (مثلاً: <code>Ahmed@store.local</code>).<br>
-            4. ضع كلمة المرور واحفظ.<br>
-            5. الموظف الآن يدخل باسم <code>Ahmed</code> وكلمة المرور التي وضعتها.
-          </div>
-        </div>
-      </section>
-
       <section id="tab-settings" class="hidden card">
         <h3 style="margin:0 0 12px 0">إعدادات المتجر والفاتورة</h3>
         <div id="settings-form"></div>
@@ -179,45 +164,28 @@
   <script>eruda.init();</script>
 
   <script>
-    // ============================================================
-    // إعدادات Appwrite
-    // ============================================================
     const APPWRITE_ENDPOINT   = 'https://nyc.cloud.appwrite.io/v1';
     const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
     const DATABASE_ID         = '6b1aa6dc0005efe53611';
 
-    if (typeof Appwrite === 'undefined') {
-      document.getElementById('login-err').textContent = 'خطأ: مكتبة Appwrite لم تُحمّل. تأكد من الإنترنت.';
-      document.getElementById('login-err').classList.remove('hidden');
-    } else {
-      const client = new Appwrite.Client()
-        .setEndpoint(APPWRITE_ENDPOINT)
-        .setProject(APPWRITE_PROJECT_ID);
+    let client, account, databases, ID, Query;
 
-      window.account   = new Appwrite.Account(client);
-      window.databases = new Appwrite.Databases(client);
-      window.ID        = Appwrite.ID;
-      window.Query     = Appwrite.Query;
+    if (typeof Appwrite !== 'undefined') {
+      client = new Appwrite.Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT_ID);
+      account = new Appwrite.Account(client);
+      databases = new Appwrite.Databases(client);
+      ID = Appwrite.ID;
+      Query = Appwrite.Query;
+    } else {
+      alert('خطأ: مكتبة Appwrite لم تُحمّل، تأكد من الإنترنت.');
     }
 
-    // ============================================================
-    // الحالة
-    // ============================================================
     let state = {
-      settings: {
-        storeName: 'Cashier Mohamed Ayman Store',
-        phone: '',
-        address: '',
-        receiptFooter: 'شكراً لتعاملكم معنا',
-        currency: 'ج.م'
-      },
-      settingsDocId: null,
-      categories: [],
-      products: [],
-      sales: []
+      settings: { storeName: 'Cashier Store', phone: '', address: '', receiptFooter: '', currency: 'ج.م' },
+      settingsDocId: null, categories: [], products: [], sales: []
     };
     let currentUser = null;
-    let activeTab   = 'pos';
+    let activeTab = 'pos';
     let posCat = 'all', posSub = 'all', posQuery = '';
     let cart = [];
 
@@ -231,74 +199,43 @@
       try { return JSON.parse(str); } catch { return fallback; }
     }
 
-    // ============================================================
-    // جلب البيانات
-    // ============================================================
-    async function fetchSettings() {
+    // ---------------- جلب البيانات ----------------
+    async function loadData() {
       try {
-        const res = await databases.listDocuments(DATABASE_ID, 'settings', [Query.limit(1)]);
-        if (res.documents.length > 0) {
-          const d = res.documents[0];
+        const sRes = await databases.listDocuments(DATABASE_ID, 'settings', [Query.limit(1)]);
+        if (sRes.documents.length > 0) {
+          const d = sRes.documents[0];
           state.settingsDocId = d.$id;
-          state.settings = {
-            storeName: d.storeName || state.settings.storeName,
-            phone: d.phone || '',
-            address: d.address || '',
-            receiptFooter: d.receiptFooter || '',
-            currency: d.currency || 'ج.م'
-          };
-        } else {
-          const created = await databases.createDocument(DATABASE_ID, 'settings', ID.unique(), {
-            storeName: state.settings.storeName,
-            phone: state.settings.phone,
-            address: state.settings.address,
-            receiptFooter: state.settings.receiptFooter,
-            currency: state.settings.currency
-          });
-          state.settingsDocId = created.$id;
+          state.settings = { storeName: d.storeName || state.settings.storeName, phone: d.phone || '', address: d.address || '', receiptFooter: d.receiptFooter || '', currency: d.currency || 'ج.م' };
         }
-      } catch (e) { console.warn('fetchSettings:', e.message); }
-    }
-    async function fetchCategories() {
-      const res = await databases.listDocuments(DATABASE_ID, 'categories', [Query.limit(200)]);
-      state.categories = res.documents.map(d => ({
-        ...d,
-        subcategories: typeof d.subcategories === 'string'
-          ? safeParse(d.subcategories, []) : (d.subcategories || [])
-      }));
-    }
-    async function fetchProducts() {
-      const res = await databases.listDocuments(DATABASE_ID, 'products', [Query.limit(500)]);
-      state.products = res.documents;
-    }
-    async function fetchSales() {
-      const res = await databases.listDocuments(DATABASE_ID, 'sales', [Query.orderDesc('$createdAt'), Query.limit(100)]);
-      state.sales = res.documents.map(d => ({
-        ...d,
-        items: typeof d.items === 'string' ? safeParse(d.items, []) : (d.items || [])
-      }));
-    }
-    async function loadAllData() {
-      await fetchSettings();
-      await Promise.all([fetchCategories(), fetchProducts(), fetchSales()]);
+      } catch (e) { console.warn('Settings:', e.message); }
+
+      try {
+        const cRes = await databases.listDocuments(DATABASE_ID, 'categories', [Query.limit(200)]);
+        state.categories = cRes.documents.map(d => ({ ...d, subcategories: typeof d.subcategories === 'string' ? safeParse(d.subcategories, []) : (d.subcategories || []) }));
+      } catch (e) { console.warn('Categories:', e.message); }
+
+      try {
+        const pRes = await databases.listDocuments(DATABASE_ID, 'products', [Query.limit(500)]);
+        state.products = pRes.documents;
+      } catch (e) { console.warn('Products:', e.message); }
+
+      try {
+        const saleRes = await databases.listDocuments(DATABASE_ID, 'sales', [Query.orderDesc('$createdAt'), Query.limit(100)]);
+        state.sales = saleRes.documents.map(d => ({ ...d, items: typeof d.items === 'string' ? safeParse(d.items, []) : (d.items || []) }));
+      } catch (e) { console.warn('Sales:', e.message); }
     }
 
-    // ============================================================
-    // المصادقة
-    // ============================================================
+    // ---------------- الدخول ----------------
     async function initLogin() {
-      document.getElementById('login-title').textContent = state.settings.storeName;
       if (typeof Appwrite === 'undefined') return;
       
-      // مسح أي جلسة قديمة عالقة لتجنب خطأ user_session_already_exists
-      try {
-        await account.deleteSession('current');
-      } catch (_) {}
+      try { await account.deleteSession('current'); } catch (_) {}
 
       try {
         const u = await account.get();
         await handleLoggedInUser(u);
-      } catch (_) { /* لا توجد جلسة جديدة */ }
+      } catch (_) {}
     }
 
     document.getElementById('login-btn').onclick = async () => {
@@ -308,58 +245,42 @@
       const pass     = document.getElementById('login-pass').value;
 
       if (!inputVal || !pass) {
-        err.textContent = 'أدخل اسم المستخدم وكلمة المرور';
+        err.textContent = 'أدخل البيانات أولاً';
         err.classList.remove('hidden');
         return;
       }
 
-      let finalEmail = inputVal;
-      if (!inputVal.includes('@')) {
-        finalEmail = `${inputVal.replace(/\s+/g, '')}@store.local`; 
-      }
-
+      let finalEmail = inputVal.includes('@') ? inputVal : `${inputVal.replace(/\s+/g, '')}@store.local`;
       const btn = document.getElementById('login-btn');
-      btn.disabled = true;
-      btn.textContent = 'جاري الدخول...';
+      btn.disabled = true; btn.textContent = 'جاري الدخول...';
 
       try {
-        // محاولة حذف أي جلسة قديمة أولاً لتجنب مشكلة session_already_exists
         try { await account.deleteSession('current'); } catch (_) {}
-        
         await account.createEmailPasswordSession({ email: finalEmail, password: pass });
         const u = await account.get();
         await handleLoggedInUser(u);
       } catch (e) {
-        console.error('Login error:', e);
+        console.error(e);
         err.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة';
         err.classList.remove('hidden');
-        btn.disabled = false;
-        btn.textContent = 'تسجيل الدخول';
+        btn.disabled = false; btn.textContent = 'تسجيل الدخول';
       }
     };
 
     async function handleLoggedInUser(user) {
-      currentUser = {
-        id: user.$id,
-        name: user.name || user.email.split('@')[0],
-        email: user.email,
-        role: (user.labels || []).includes('admin') ? 'admin' : 'employee'
-      };
-      await loadAllData();
+      currentUser = { id: user.$id, name: user.name || user.email.split('@')[0], email: user.email, role: (user.labels || []).includes('admin') ? 'admin' : 'employee' };
+      await loadData();
       document.getElementById('login-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('hidden');
       document.getElementById('side-store-name').textContent = state.settings.storeName;
-      document.getElementById('side-user-role').textContent =
-        currentUser.name + (currentUser.role === 'admin' ? ' (مدير)' : ' (موظف)');
-      document.querySelectorAll('.admin-only').forEach(b =>
-        b.classList.toggle('hidden', currentUser.role !== 'admin'));
+      document.getElementById('side-user-role').textContent = currentUser.name + (currentUser.role === 'admin' ? ' (مدير)' : ' (موظف)');
+      document.querySelectorAll('.admin-only').forEach(b => b.classList.toggle('hidden', currentUser.role !== 'admin'));
       switchTab('pos');
     }
 
     document.getElementById('logout-btn').onclick = async () => {
       try { await account.deleteSession('current'); } catch (_) {}
-      currentUser = null;
-      cart = [];
+      currentUser = null; cart = [];
       state.categories = []; state.products = []; state.sales = [];
       document.getElementById('app-view').classList.add('hidden');
       document.getElementById('login-view').classList.remove('hidden');
@@ -368,13 +289,11 @@
       document.getElementById('login-btn').textContent = 'تسجيل الدخول';
     };
 
-    // ============================================================
-    // التنقل
-    // ============================================================
+    // ---------------- التنقل ----------------
     function switchTab(tab) {
       activeTab = tab;
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-      ['pos','sales','inventory','categories','employees','settings'].forEach(t => {
+      ['pos','sales','inventory','categories','settings'].forEach(t => {
         const sec = document.getElementById('tab-' + t);
         if (sec) sec.classList.toggle('hidden', t !== tab);
       });
@@ -390,13 +309,11 @@
       else if (activeTab === 'settings') renderSettings();
     }
 
-    // ============================================================
-    // نقطة البيع
-    // ============================================================
+    // ---------------- نقطة البيع ----------------
     function renderPos() {
       const catEl = document.getElementById('pos-cats');
       catEl.replaceChildren();
-      const allBtn = el('button', 'كل الأقسام (' + state.products.length + ')', 'tab' + (posCat === 'all' ? ' active' : ''));
+      const allBtn = el('button', 'كل الأقسام', 'tab' + (posCat === 'all' ? ' active' : ''));
       allBtn.onclick = () => { posCat = 'all'; posSub = 'all'; renderPos(); };
       catEl.appendChild(allBtn);
       state.categories.forEach(c => {
@@ -431,20 +348,17 @@
         const card = el('div', '', 'prod-card');
         const meta = el('div', (p.sku||'') + ' · متاح: ' + p.stock);
         meta.style.fontSize = '11px'; meta.style.color = '#64748b';
-        card.appendChild(meta);
-        card.appendChild(el('strong', p.name));
+        card.appendChild(meta); card.appendChild(el('strong', p.name));
         const foot = el('div', '', 'row'); foot.style.justifyContent = 'space-between';
         foot.appendChild(el('span', p.price + ' ' + state.settings.currency));
         const addBtn = el('button', p.stock > 0 ? 'إضافة' : 'نفد', 'btn btn-primary');
         addBtn.disabled = p.stock <= 0;
         addBtn.onclick = () => {
           const line = cart.find(c => c.productId === p.$id);
-          if (line) { if (line.qty < p.stock) line.qty++; }
-          else cart.push({ productId: p.$id, qty: 1 });
+          if (line) { if (line.qty < p.stock) line.qty++; } else { cart.push({ productId: p.$id, qty: 1 }); }
           renderCart();
         };
-        foot.appendChild(addBtn); card.appendChild(foot);
-        grid.appendChild(card);
+        foot.appendChild(addBtn); card.appendChild(foot); grid.appendChild(card);
       });
       renderCart();
     }
@@ -458,16 +372,13 @@
         if (!p) return;
         subtotal += p.price * line.qty;
         const row = el('div', '', 'row');
-        row.style.justifyContent = 'space-between';
-        row.style.padding = '6px 0';
-        row.style.borderBottom = '1px solid #f1f5f9';
+        row.style.justifyContent = 'space-between'; row.style.padding = '6px 0'; row.style.borderBottom = '1px solid #f1f5f9';
         row.appendChild(el('span', p.name + ' ×' + line.qty));
         const right = el('div', '', 'row');
         right.appendChild(el('span', (p.price * line.qty) + ' ' + state.settings.currency));
         const rm = el('button', '×', 'btn');
         rm.onclick = () => { cart.splice(idx, 1); renderCart(); };
-        right.appendChild(rm); row.appendChild(right);
-        box.appendChild(row);
+        right.appendChild(rm); row.appendChild(right); box.appendChild(row);
       });
       const disc = Math.min(Number(document.getElementById('cart-discount').value) || 0, subtotal);
       document.getElementById('cart-net').textContent = (subtotal - disc) + ' ' + state.settings.currency;
@@ -476,9 +387,7 @@
     document.getElementById('pos-search').oninput = (e) => { posQuery = e.target.value; renderPos(); };
     document.getElementById('cart-discount').oninput = () => renderCart();
 
-    // ============================================================
-    // إتمام البيع
-    // ============================================================
+    // ---------------- إتمام البيع ----------------
     document.getElementById('checkout-btn').onclick = async () => {
       if (!cart.length || !currentUser) return;
       const btn = document.getElementById('checkout-btn');
@@ -487,7 +396,7 @@
         const items = []; let subtotal = 0;
         for (const line of cart) {
           const p = state.products.find(x => x.$id === line.productId);
-          if (!p || p.stock < line.qty) { alert('كمية غير كافية: ' + p.name); btn.disabled = false; return; }
+          if (!p || p.stock < line.qty) { alert('كمية غير كافية'); btn.disabled = false; return; }
           subtotal += p.price * line.qty;
           items.push({ name: p.name, qty: line.qty, price: p.price, total: p.price * line.qty });
         }
@@ -495,10 +404,8 @@
         const total = subtotal - disc;
         const invoiceNumber = 'INV-' + Date.now().toString().slice(-6);
 
-        const saleDoc = await databases.createDocument(DATABASE_ID, 'sales', ID.unique(), {
-          invoiceNumber, cashierName: currentUser.name,
-          items: JSON.stringify(items), total,
-          createdAt: new Date().toISOString()
+        await databases.createDocument(DATABASE_ID, 'sales', ID.unique(), {
+          invoiceNumber, cashierName: currentUser.name, items: JSON.stringify(items), total, createdAt: new Date().toISOString()
         });
 
         for (const line of cart) {
@@ -508,120 +415,74 @@
           p.stock = newStock;
         }
 
-        const receiptSale = {
-          invoiceNumber, cashierName: currentUser.name, items, total,
-          createdAt: saleDoc.createdAt || new Date().toISOString()
-        };
+        const receiptSale = { invoiceNumber, cashierName: currentUser.name, items, total, createdAt: new Date().toISOString() };
         state.sales.unshift(receiptSale);
-        cart = [];
-        document.getElementById('cart-discount').value = '0';
-        renderPos();
-        showReceipt(receiptSale);
-      } catch (e) {
-        alert('فشل إتمام البيع: ' + e.message);
-        console.error(e);
-      } finally { btn.disabled = false; }
+        cart = []; document.getElementById('cart-discount').value = '0';
+        renderPos(); showReceipt(receiptSale);
+      } catch (e) { alert('فشل البيع: ' + e.message); }
+      finally { btn.disabled = false; }
     };
 
-    // ============================================================
-    // الفاتورة
-    // ============================================================
+    // ---------------- الفاتورة ----------------
     function showReceipt(sale) {
       document.getElementById('rec-store').textContent = state.settings.storeName;
-      document.getElementById('rec-meta').textContent =
-        (state.settings.address || '') + ' · ' + (state.settings.phone || '');
-      document.getElementById('rec-info').textContent =
-        'فاتورة: ' + sale.invoiceNumber + ' | الكاشير: ' + sale.cashierName;
-      const list = document.getElementById('rec-items');
-      list.replaceChildren();
+      document.getElementById('rec-meta').textContent = (state.settings.address || '') + ' · ' + (state.settings.phone || '');
+      document.getElementById('rec-info').textContent = 'فاتورة: ' + sale.invoiceNumber + ' | الكاشير: ' + sale.cashierName;
+      const list = document.getElementById('rec-items'); list.replaceChildren();
       (sale.items || []).forEach(i => {
         const r = el('div', '', 'row'); r.style.justifyContent = 'space-between';
-        r.appendChild(el('span', i.name + ' (×' + i.qty + ')'));
-        r.appendChild(el('span', i.total + ' ' + state.settings.currency));
+        r.appendChild(el('span', i.name + ' (×' + i.qty + ')')); r.appendChild(el('span', i.total + ' ' + state.settings.currency));
         list.appendChild(r);
       });
-      const tot = document.getElementById('rec-total');
-      tot.replaceChildren(el('span', 'الإجمالي'),
-        el('span', sale.total + ' ' + state.settings.currency));
+      document.getElementById('rec-total').replaceChildren(el('span', 'الإجمالي'), el('span', sale.total + ' ' + state.settings.currency));
       document.getElementById('rec-footer').textContent = state.settings.receiptFooter || '';
       document.getElementById('receipt-modal').classList.remove('hidden');
     }
-    document.getElementById('close-rec').onclick =
-      () => document.getElementById('receipt-modal').classList.add('hidden');
+    document.getElementById('close-rec').onclick = () => document.getElementById('receipt-modal').classList.add('hidden');
 
-    // ============================================================
-    // سجل المبيعات
-    // ============================================================
+    // ---------------- المبيعات ----------------
     function renderSales() {
-      const tb = document.getElementById('sales-tbody');
-      tb.replaceChildren();
+      const tb = document.getElementById('sales-tbody'); tb.replaceChildren();
       state.sales.forEach(s => {
         const tr = document.createElement('tr');
-        tr.appendChild(el('td', s.invoiceNumber));
-        tr.appendChild(el('td', s.cashierName));
+        tr.appendChild(el('td', s.invoiceNumber)); tr.appendChild(el('td', s.cashierName));
         tr.appendChild(el('td', (s.items || []).map(i => i.name + ' ×' + i.qty).join('، ')));
         tr.appendChild(el('td', s.total + ' ' + state.settings.currency));
-        const tdBtn = document.createElement('td');
-        const b = el('button', 'طباعة', 'btn');
-        b.onclick = () => showReceipt(s);
-        tdBtn.appendChild(b); tr.appendChild(tdBtn);
-        tb.appendChild(tr);
+        const tdBtn = document.createElement('td'); const b = el('button', 'طباعة', 'btn');
+        b.onclick = () => showReceipt(s); tdBtn.appendChild(b); tr.appendChild(tdBtn); tb.appendChild(tr);
       });
     }
 
-    // ============================================================
-    // المخزون
-    // ============================================================
+    // ---------------- المخزون ----------------
     function renderInventory() {
       const catSel = document.getElementById('new-p-cat');
       const subSel = document.getElementById('new-p-sub');
       catSel.replaceChildren();
-      state.categories.forEach(c => {
-        const o = el('option', c.name); o.value = c.$id; catSel.appendChild(o);
-      });
+      state.categories.forEach(c => { const o = el('option', c.name); o.value = c.$id; catSel.appendChild(o); });
       function fillSub() {
         subSel.replaceChildren();
         const c = state.categories.find(x => x.$id === catSel.value);
-        (c ? c.subcategories : []).forEach(s => {
-          const o = el('option', s.name); o.value = s.id; subSel.appendChild(o);
-        });
+        (c ? c.subcategories : []).forEach(s => { const o = el('option', s.name); o.value = s.id; subSel.appendChild(o); });
       }
       catSel.onchange = fillSub; fillSub();
 
-      const tb = document.getElementById('inv-tbody');
-      tb.replaceChildren();
+      const tb = document.getElementById('inv-tbody'); tb.replaceChildren();
       state.products.forEach(p => {
         const tr = document.createElement('tr');
         tr.appendChild(el('td', p.name + ' (' + p.sku + ')'));
         const cat = state.categories.find(c => c.$id === p.categoryId);
         tr.appendChild(el('td', cat ? cat.name : '—'));
-        const tdPrice = document.createElement('td');
-        const priceIn = document.createElement('input');
+        const tdPrice = document.createElement('td'); const priceIn = document.createElement('input');
         priceIn.type = 'number'; priceIn.value = p.price; priceIn.style.width = '90px';
-        priceIn.onchange = async () => {
-          const v = Number(priceIn.value) || 0;
-          try { await databases.updateDocument(DATABASE_ID, 'products', p.$id, { price: v }); p.price = v; }
-          catch (e) { alert('فشل تحديث السعر: ' + e.message); }
-        };
+        priceIn.onchange = async () => { const v = Number(priceIn.value) || 0; try { await databases.updateDocument(DATABASE_ID, 'products', p.$id, { price: v }); p.price = v; } catch (e) { alert(e.message); } };
         tdPrice.appendChild(priceIn); tr.appendChild(tdPrice);
-        const tdStock = document.createElement('td');
-        const stockIn = document.createElement('input');
+        const tdStock = document.createElement('td'); const stockIn = document.createElement('input');
         stockIn.type = 'number'; stockIn.value = p.stock; stockIn.style.width = '70px';
-        stockIn.onchange = async () => {
-          const v = Math.max(0, parseInt(stockIn.value, 10) || 0);
-          try { await databases.updateDocument(DATABASE_ID, 'products', p.$id, { stock: v }); p.stock = v; }
-          catch (e) { alert('فشل تحديث المخزون: ' + e.message); }
-        };
+        stockIn.onchange = async () => { const v = Math.max(0, parseInt(stockIn.value, 10) || 0); try { await databases.updateDocument(DATABASE_ID, 'products', p.$id, { stock: v }); p.stock = v; } catch (e) { alert(e.message); } };
         tdStock.appendChild(stockIn); tr.appendChild(tdStock);
-        const tdDel = document.createElement('td');
-        const del = el('button', 'حذف', 'btn btn-danger');
-        del.onclick = async () => {
-          if (!confirm('تأكيد حذف ' + p.name + '؟')) return;
-          try { await databases.deleteDocument(DATABASE_ID, 'products', p.$id); renderInventory(); }
-          catch (e) { alert('فشل الحذف: ' + e.message); }
-        };
-        tdDel.appendChild(del); tr.appendChild(tdDel);
-        tb.appendChild(tr);
+        const tdDel = document.createElement('td'); const del = el('button', 'حذف', 'btn btn-danger');
+        del.onclick = async () => { if (!confirm('تأكيد الحذف؟')) return; try { await databases.deleteDocument(DATABASE_ID, 'products', p.$id); renderInventory(); } catch (e) { alert(e.message); } };
+        tdDel.appendChild(del); tr.appendChild(tdDel); tb.appendChild(tr);
       });
     }
 
@@ -629,81 +490,53 @@
       const name = document.getElementById('new-p-name').value.trim();
       const price = Number(document.getElementById('new-p-price').value);
       const stock = parseInt(document.getElementById('new-p-stock').value, 10);
-      if (!name || !Number.isFinite(price)) { alert('أدخل اسم المنتج والسعر'); return; }
+      if (!name || !Number.isFinite(price)) { alert('أدخل الاسم والسعر'); return; }
       try {
         await databases.createDocument(DATABASE_ID, 'products', ID.unique(), {
-          name,
-          sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
-          categoryId: document.getElementById('new-p-cat').value,
-          subcategoryId: document.getElementById('new-p-sub').value,
-          price,
-          stock: Number.isInteger(stock) ? stock : 0
+          name, sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
+          categoryId: document.getElementById('new-p-cat').value, subcategoryId: document.getElementById('new-p-sub').value,
+          price, stock: Number.isInteger(stock) ? stock : 0
         });
-        document.getElementById('new-p-name').value = '';
-        document.getElementById('new-p-sku').value = '';
-        document.getElementById('new-p-price').value = '';
+        document.getElementById('new-p-name').value = ''; document.getElementById('new-p-price').value = '';
         document.getElementById('new-p-stock').value = '';
-        await fetchProducts();
-        renderInventory();
-      } catch (e) { alert('فشل إضافة المنتج: ' + e.message); console.error(e); }
+        const pRes = await databases.listDocuments(DATABASE_ID, 'products', [Query.limit(500)]);
+        state.products = pRes.documents; renderInventory();
+      } catch (e) { alert('فشل الإضافة: ' + e.message); }
     };
 
-    // ============================================================
-    // الأقسام
-    // ============================================================
+    // ---------------- الأقسام ----------------
     function renderCategories() {
-      const box = document.getElementById('cats-manage');
-      box.replaceChildren();
+      const box = document.getElementById('cats-manage'); box.replaceChildren();
       state.categories.forEach(cat => {
         const card = el('div', '', 'card');
-        const head = el('div', '', 'row');
-        head.style.justifyContent = 'space-between';
+        const head = el('div', '', 'row'); head.style.justifyContent = 'space-between';
         head.appendChild(el('strong', cat.name));
         const delC = el('button', 'حذف القسم', 'btn btn-danger');
-        delC.onclick = async () => {
-          if (!confirm('حذف القسم ' + cat.name + '؟')) return;
-          try { await databases.deleteDocument(DATABASE_ID, 'categories', cat.$id); await fetchCategories(); renderCategories(); }
-          catch (e) { alert('فشل الحذف: ' + e.message); }
-        };
+        delC.onclick = async () => { if (!confirm('حذف القسم؟')) return; try { await databases.deleteDocument(DATABASE_ID, 'categories', cat.$id); await loadData(); renderCategories(); } catch (e) { alert(e.message); } };
         head.appendChild(delC); card.appendChild(head);
-
+        
         const subs = el('div', ''); subs.style.margin = '10px 0';
         (cat.subcategories || []).forEach((s, sIdx) => {
-          const r = el('div', '', 'row');
-          r.style.justifyContent = 'space-between'; r.style.padding = '4px 0';
+          const r = el('div', '', 'row'); r.style.justifyContent = 'space-between'; r.style.padding = '4px 0';
           r.appendChild(el('span', s.name));
           const ds = el('button', 'حذف', 'btn');
           ds.onclick = async () => {
-            if ((cat.subcategories || []).length <= 1) return;
             const newSubs = cat.subcategories.filter((_, i) => i !== sIdx);
-            try {
-              await databases.updateDocument(DATABASE_ID, 'categories', cat.$id, {
-                subcategories: JSON.stringify(newSubs)
-              });
-              await fetchCategories(); renderCategories();
-            } catch (e) { alert('فشل الحذف: ' + e.message); }
+            try { await databases.updateDocument(DATABASE_ID, 'categories', cat.$id, { subcategories: JSON.stringify(newSubs) }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
           };
           r.appendChild(ds); subs.appendChild(r);
         });
         card.appendChild(subs);
 
         const addRow = el('div', '', 'row');
-        const subIn = document.createElement('input');
-        subIn.placeholder = 'قسم فرعي جديد';
+        const subIn = document.createElement('input'); subIn.placeholder = 'قسم فرعي جديد';
         const subBtn = el('button', '+ فرع', 'btn btn-primary');
         subBtn.onclick = async () => {
           if (!subIn.value.trim()) return;
           const newSubs = [...(cat.subcategories || []), { id: 'sub-' + Date.now(), name: subIn.value.trim() }];
-          try {
-            await databases.updateDocument(DATABASE_ID, 'categories', cat.$id, {
-              subcategories: JSON.stringify(newSubs)
-            });
-            await fetchCategories(); renderCategories();
-          } catch (e) { alert('فشل الإضافة: ' + e.message); }
+          try { await databases.updateDocument(DATABASE_ID, 'categories', cat.$id, { subcategories: JSON.stringify(newSubs) }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
         };
-        addRow.appendChild(subIn); addRow.appendChild(subBtn);
-        card.appendChild(addRow);
-        box.appendChild(card);
+        addRow.appendChild(subIn); addRow.appendChild(subBtn); card.appendChild(addRow); box.appendChild(card);
       });
     }
 
@@ -712,65 +545,41 @@
       const sub = document.getElementById('new-cat-sub').value.trim() || 'عام';
       if (!name) { alert('أدخل اسم القسم'); return; }
       try {
-        await databases.createDocument(DATABASE_ID, 'categories', ID.unique(), {
-          name,
-          subcategories: JSON.stringify([{ id: 'sub-' + Date.now(), name: sub }])
-        });
-        document.getElementById('new-cat-name').value = '';
-        document.getElementById('new-cat-sub').value = '';
-        await fetchCategories(); renderCategories();
-      } catch (e) { alert('فشل إضافة القسم: ' + e.message); }
+        await databases.createDocument(DATABASE_ID, 'categories', ID.unique(), { name, subcategories: JSON.stringify([{ id: 'sub-' + Date.now(), name: sub }]) });
+        document.getElementById('new-cat-name').value = ''; document.getElementById('new-cat-sub').value = '';
+        await loadData(); renderCategories();
+      } catch (e) { alert('فشل الإضافة: ' + e.message); }
     };
 
-    // ============================================================
-    // إعدادات المتجر
-    // ============================================================
+    // ---------------- الإعدادات ----------------
     function renderSettings() {
-      const box = document.getElementById('settings-form');
-      box.replaceChildren();
+      const box = document.getElementById('settings-form'); box.replaceChildren();
       const fields = [
-        { key: 'storeName', label: 'اسم المتجر' },
-        { key: 'phone', label: 'رقم الهاتف' },
-        { key: 'address', label: 'العنوان' },
-        { key: 'receiptFooter', label: 'تذييل الفاتورة' },
+        { key: 'storeName', label: 'اسم المتجر' }, { key: 'phone', label: 'رقم الهاتف' },
+        { key: 'address', label: 'العنوان' }, { key: 'receiptFooter', label: 'تذييل الفاتورة' },
         { key: 'currency', label: 'العملة' }
       ];
       const inputs = {};
       fields.forEach(f => {
-        const wrap = el('div', '');
-        wrap.style.marginBottom = '10px';
-        wrap.appendChild(el('label', f.label));
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.value = state.settings[f.key] || '';
-        wrap.appendChild(inp); box.appendChild(wrap);
-        inputs[f.key] = inp;
+        const wrap = el('div', ''); wrap.style.marginBottom = '10px'; wrap.appendChild(el('label', f.label));
+        const inp = document.createElement('input'); inp.type = 'text'; inp.value = state.settings[f.key] || '';
+        wrap.appendChild(inp); box.appendChild(wrap); inputs[f.key] = inp;
       });
-      const saveBtn = el('button', 'حفظ الإعدادات', 'btn btn-primary');
-      saveBtn.style.width = '100%';
+      const saveBtn = el('button', 'حفظ الإعدادات', 'btn btn-primary'); saveBtn.style.width = '100%';
       saveBtn.onclick = async () => {
         saveBtn.disabled = true;
         try {
-          const payload = {};
-          fields.forEach(f => payload[f.key] = inputs[f.key].value.trim());
-          if (state.settingsDocId) {
-            await databases.updateDocument(DATABASE_ID, 'settings', state.settingsDocId, payload);
-          } else {
-            const created = await databases.createDocument(DATABASE_ID, 'settings', ID.unique(), payload);
-            state.settingsDocId = created.$id;
-          }
+          const payload = {}; fields.forEach(f => payload[f.key] = inputs[f.key].value.trim());
+          if (state.settingsDocId) { await databases.updateDocument(DATABASE_ID, 'settings', state.settingsDocId, payload); } 
+          else { const created = await databases.createDocument(DATABASE_ID, 'settings', ID.unique(), payload); state.settingsDocId = created.$id; }
           Object.assign(state.settings, payload);
           document.getElementById('side-store-name').textContent = state.settings.storeName;
-          alert('تم حفظ الإعدادات ✅');
-        } catch (e) { alert('فشل الحفظ: ' + e.message); }
-        finally { saveBtn.disabled = false; }
+          alert('تم الحفظ ✅');
+        } catch (e) { alert('فشل الحفظ: ' + e.message); } finally { saveBtn.disabled = false; }
       };
       box.appendChild(saveBtn);
     }
 
-    // ============================================================
-    // تشغيل
-    // ============================================================
     initLogin();
   </script>
 </body>
