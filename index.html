@@ -215,11 +215,14 @@
 
       try {
         const cRes = await databases.listDocuments(DATABASE_ID, COL_CATEGORIES, [Query.limit(200)]);
-        // إصلاح: التعامل مع الحقل سواء كان Array أو String
         state.categories = cRes.documents.map(d => {
           let subs = d.subcategories;
           if (typeof subs === 'string') subs = safeParse(subs, []);
           if (!Array.isArray(subs)) subs = [];
+          
+          // تحويل النصوص العادية إلى كائنات لتوحيد الشكل
+          subs = subs.map(s => typeof s === 'string' ? { id: 'sub-' + Math.random(), name: s } : s);
+          
           return { ...d, subcategories: subs };
         });
       } catch (e) { console.warn('categories:', e.message); }
@@ -484,7 +487,7 @@
       } catch (e) { alert('فشل الإضافة: ' + e.message); }
     };
 
-    // إصلاح إضافة الأقسام لترسل البيانات كمصفوفة (Array) كما يطلب Appwrite
+    // إصلاح: إرسال النصوص فقط إلى Appwrite
     function renderCategories() {
       const box = document.getElementById('cats-manage'); box.replaceChildren();
       state.categories.forEach(cat => {
@@ -495,12 +498,16 @@
         delC.onclick = async () => { if (!confirm('حذف القسم؟')) return; try { await databases.deleteDocument(DATABASE_ID, COL_CATEGORIES, cat.$id); await loadData(); renderCategories(); } catch (e) { alert(e.message); } };
         head.appendChild(delC); card.appendChild(head);
         const subs = el('div', ''); subs.style.margin = '10px 0';
-        (cat.subcategories || []).forEach((s, sIdx) => {
+        
+        // نأخذ الاسم فقط
+        const subNames = (cat.subcategories || []).map(s => s.name);
+        
+        subNames.forEach((name, sIdx) => {
           const r = el('div', '', 'row'); r.style.justifyContent = 'space-between'; r.style.padding = '4px 0';
-          r.appendChild(el('span', s.name));
+          r.appendChild(el('span', name));
           const ds = el('button', 'حذف', 'btn');
           ds.onclick = async () => {
-            const newSubs = cat.subcategories.filter((_, i) => i !== sIdx);
+            const newSubs = subNames.filter((_, i) => i !== sIdx);
             try { await databases.updateDocument(DATABASE_ID, COL_CATEGORIES, cat.$id, { subcategories: newSubs }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
           };
           r.appendChild(ds); subs.appendChild(r);
@@ -511,7 +518,7 @@
         const subBtn = el('button', '+ فرع', 'btn btn-primary');
         subBtn.onclick = async () => {
           if (!subIn.value.trim()) return;
-          const newSubs = [...(cat.subcategories || []), { id: 'sub-' + Date.now(), name: subIn.value.trim() }];
+          const newSubs = [...subNames, subIn.value.trim()];
           try { await databases.updateDocument(DATABASE_ID, COL_CATEGORIES, cat.$id, { subcategories: newSubs }); await loadData(); renderCategories(); } catch (e) { alert(e.message); }
         };
         addRow.appendChild(subIn); addRow.appendChild(subBtn); card.appendChild(addRow); box.appendChild(card);
@@ -523,10 +530,10 @@
       const sub = document.getElementById('new-cat-sub').value.trim() || 'عام';
       if (!name) { alert('أدخل اسم القسم'); return; }
       try {
-        // إرسالها كمصفوفة تحتوي على كائن (Object) بدلاً من JSON String
+        // إرسال مصفوفة نصوص
         await databases.createDocument(DATABASE_ID, COL_CATEGORIES, ID.unique(), { 
           name, 
-          subcategories: [{ id: 'sub-' + Date.now(), name: sub }] 
+          subcategories: [sub] 
         });
         document.getElementById('new-cat-name').value = ''; document.getElementById('new-cat-sub').value = '';
         await loadData(); renderCategories();
