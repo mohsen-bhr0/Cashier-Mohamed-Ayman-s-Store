@@ -48,7 +48,10 @@
       <h2 id="login-title" style="margin:0 0 4px 0;font-size:18px">Cashier Mohamed Ayman Store</h2>
       <p style="margin:0 0 16px 0;font-size:12px;color:#64748b">تسجيل الدخول مطلوب للوصول إلى الكاشير والمخزون</p>
       <div id="signin-box">
-        <div style="margin-top:10px"><label>البريد الإلكتروني</label><input id="login-user" type="email" dir="ltr" placeholder="example@mail.com" /></div>
+        <div style="margin-top:10px">
+          <label>اسم المستخدم</label>
+          <input id="login-user" type="text" dir="ltr" placeholder="مثال: admin" />
+        </div>
         <div style="margin-top:10px"><label>كلمة المرور</label><input id="login-pass" type="password" dir="ltr" /></div>
         <div id="login-err" class="error hidden"></div>
         <button id="login-btn" class="btn btn-primary" style="width:100%;margin-top:12px">تسجيل الدخول</button>
@@ -135,12 +138,17 @@
 
       <section id="tab-employees" class="hidden">
         <div class="card" style="margin-bottom:14px">
-          <h3 style="margin:0 0 10px 0">إضافة حساب موظف</h3>
-          <div class="row">
-            <input id="emp-name" placeholder="اسم الموظف" />
-            <input id="emp-user" placeholder="البريد الإلكتروني" dir="ltr" />
-            <input id="emp-pass" type="password" placeholder="كلمة المرور" dir="ltr" />
-            <button id="add-emp-btn" class="btn btn-primary" style="white-space:nowrap">إضافة موظف</button>
+          <h3 style="margin:0 0 10px 0">حسابات الموظفين</h3>
+          <p style="font-size:12px;color:#475569;margin-bottom:10px">
+            لأسباب أمنية، يتم إنشاء حسابات الموظفين من لوحة تحكم Appwrite فقط.
+          </p>
+          <div style="font-size:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px">
+            <strong>طريقة إنشاء حساب موظف جديد:</strong><br>
+            1. ادخل إلى Appwrite Console.<br>
+            2. اذهب إلى قسم Auth -> Create User.<br>
+            3. في خانة الإيميل اكتب: <code>اسم_الموظف@store.local</code> (مثلاً: <code>Ahmed@store.local</code>).<br>
+            4. ضع كلمة المرور واحفظ.<br>
+            5. الموظف الآن يدخل باسم <code>Ahmed</code> وكلمة المرور التي وضعتها.
           </div>
         </div>
         <div class="card"><div id="emp-list"></div></div>
@@ -170,9 +178,7 @@
     </div>
   </div>
 
-  <!-- تم تغيير رابط Appwrite SDK إلى الرابط الرسمي لضمان العمل على شبكات المحمول -->
   <script src="https://sdk.appwrite.io/web/29.5.0/sdk.min.js"></script>
-  <!-- Eruda: Console للهاتف -->
   <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
   <script>eruda.init();</script>
 
@@ -184,9 +190,8 @@
     const APPWRITE_PROJECT_ID = '6b1aa64e0018a4ec5074';
     const DATABASE_ID         = '6b1aa6dc0005efe53611';
 
-    // التحقق من تحميل SDK
     if (typeof Appwrite === 'undefined') {
-      document.getElementById('login-err').textContent = 'خطأ: مكتبة Appwrite لم تُحمّل. تأكد من الإنترنت أو استخدم VPN.';
+      document.getElementById('login-err').textContent = 'خطأ: مكتبة Appwrite لم تُحمّل. تأكد من الإنترنت.';
       document.getElementById('login-err').classList.remove('hidden');
     } else {
       const client = new Appwrite.Client()
@@ -283,7 +288,7 @@
     }
 
     // ============================================================
-    // المصادقة
+    // المصادقة (اسم المستخدم -> إيميل داخلي)
     // ============================================================
     async function initLogin() {
       document.getElementById('login-title').textContent = state.settings.storeName;
@@ -297,18 +302,19 @@
     document.getElementById('login-btn').onclick = async () => {
       const err = document.getElementById('login-err');
       err.classList.add('hidden');
-      const email = document.getElementById('login-user').value.trim();
-      const pass  = document.getElementById('login-pass').value;
+      const inputVal = document.getElementById('login-user').value.trim();
+      const pass     = document.getElementById('login-pass').value;
 
-      if (!email || !pass) {
-        err.textContent = 'أدخل البريد وكلمة المرور';
+      if (!inputVal || !pass) {
+        err.textContent = 'أدخل اسم المستخدم وكلمة المرور';
         err.classList.remove('hidden');
         return;
       }
-      if (typeof Appwrite === 'undefined') {
-        err.textContent = 'مكتبة Appwrite لم تُحمّل، تحقق من الإنترنت';
-        err.classList.remove('hidden');
-        return;
+
+      // تحويل اسم المستخدم إلى إيميل داخلي إذا لم يكن بريداً
+      let finalEmail = inputVal;
+      if (!inputVal.includes('@')) {
+        finalEmail = `${inputVal.replace(/\s+/g, '')}@store.local`; 
       }
 
       const btn = document.getElementById('login-btn');
@@ -316,14 +322,15 @@
       btn.textContent = 'جاري الدخول...';
 
       try {
-        await account.createEmailPasswordSession({ email, password: pass });
+        // الدخول فقط (بدون إنشاء حساب)
+        await account.createEmailPasswordSession({ email: finalEmail, password: pass });
         const u = await account.get();
         await handleLoggedInUser(u);
       } catch (e) {
         console.error('Login error:', e);
-        err.textContent = 'تعذر تسجيل الدخول: ' + (e.message || 'خطأ غير معروف');
+        // رسالة خطأ عامة لحماية الخصوصية
+        err.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة';
         err.classList.remove('hidden');
-      } finally {
         btn.disabled = false;
         btn.textContent = 'تسجيل الدخول';
       }
@@ -332,7 +339,7 @@
     async function handleLoggedInUser(user) {
       currentUser = {
         id: user.$id,
-        name: user.name || user.email,
+        name: user.name || user.email.split('@')[0],
         email: user.email,
         role: (user.labels || []).includes('admin') ? 'admin' : 'employee'
       };
@@ -355,6 +362,8 @@
       document.getElementById('app-view').classList.add('hidden');
       document.getElementById('login-view').classList.remove('hidden');
       document.getElementById('login-pass').value = '';
+      document.getElementById('login-btn').disabled = false;
+      document.getElementById('login-btn').textContent = 'تسجيل الدخول';
     };
 
     // ============================================================
@@ -718,12 +727,12 @@
     function renderEmployees() {
       const box = document.getElementById('emp-list');
       box.replaceChildren();
-      const p1 = el('p', 'لإنشاء حسابات الموظفين: Appwrite Console → Auth → Create User، ثم أضف Label: employee');
+      const p1 = el('p', 'لإنشاء حسابات الموظفين: Appwrite Console → Auth → Create User، وأضف إيميل وهمي مثل name@store.local');
       p1.style.fontSize = '13px'; p1.style.color = '#475569';
       box.appendChild(p1);
     }
     document.getElementById('add-emp-btn').onclick = () => {
-      alert('أنشئ حسابات الموظفين من Appwrite Console → Auth → Create User، ثم أضف Label: employee');
+      alert('أنشئ حسابات الموظفين من Appwrite Console → Auth → Create User، وأضف إيميل وهمي مثل name@store.local');
     };
 
     // ============================================================
