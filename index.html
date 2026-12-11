@@ -420,8 +420,8 @@
       grid.replaceChildren();
       const q = posQuery.trim().toLowerCase();
       state.products.filter(p => {
-        if (posCat !== 'all' && p.categoryId !== posCat) return false;
-        if (posCat !== 'all' && posSub !== 'all' && p.subcategoryId !== posSub) return false;
+        if (posCat !== 'all' && p.categoryId && p.categoryId !== posCat) return false;
+        if (posCat !== 'all' && posSub !== 'all' && p.subcategoryId && p.subcategoryId !== posSub) return false;
         if (!q) return true;
         return (p.name || '').toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q);
       }).forEach(p => {
@@ -662,8 +662,6 @@
       const payload = {
         name,
         sku: document.getElementById('new-p-sku').value.trim() || 'SKU-' + Date.now().toString().slice(-4),
-        categoryId: document.getElementById('new-p-cat').value || '',
-        subcategoryId: document.getElementById('new-p-sub').value || '',
         price,
         stock: Number.isInteger(stock) ? stock : 0
       };
