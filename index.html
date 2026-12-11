@@ -6,18 +6,102 @@
   <title>Cashier Mohamed Ayman Store</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; }
-    body { margin: 0; background: #f8fafc; color: #0f172a; }
+    body { margin: 0; background: #f8fafc; color: #0f172a; overflow-x: hidden; }
     .hidden { display: none !important; }
     .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; }
     .login-card { width: 100%; max-width: 420px; }
-    .app-shell { display: flex; min-height: 100vh; }
-    .sidebar { width: 240px; background: #fff; border-left: 1px solid #e2e8f0; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; }
-    .main { flex: 1; padding: 20px; max-width: 1400px; }
+
+    /* Desktop Layout */
+    .app-shell { display: flex; min-height: 100vh; width: 100%; }
+    .sidebar { width: 245px; background: #fff; border-left: 1px solid #e2e8f0; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; }
+    .main { flex: 1; padding: 20px; max-width: 1400px; min-width: 0; }
+
+    /* Mobile Header & Three-Dots Menu */
+    .mobile-topbar { display: none; }
+    .more-menu-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 45; }
+    .more-menu-popover {
+      position: fixed;
+      top: 58px;
+      left: 12px;
+      width: min(280px, calc(100vw - 24px));
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+      z-index: 50;
+    }
+    .more-menu-item {
+      width: 100%;
+      text-align: right;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2px;
+    }
+    .more-menu-item:hover { background: #f1f5f9; }
+    .more-menu-item.active { background: #1d4ed8; color: #fff; }
+    .more-menu-divider { height: 1px; background: #e2e8f0; margin: 6px 0; }
+    .more-menu-logout { color: #b91c1c; }
+    .dots-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 20px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .dots-btn:active { background: #e2e8f0; }
+
     .nav-btn { width: 100%; text-align: right; padding: 10px 12px; border-radius: 8px; border: none; background: transparent; cursor: pointer; font-weight: 600; font-size: 13px; color: #334155; margin-bottom: 4px; }
     .nav-btn.active { background: #1d4ed8; color: #fff; }
     .grid-pos { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: start; }
-    @media (max-width: 960px) { .app-shell { flex-direction: column; } .sidebar { width: 100%; border-left: none; border-bottom: 1px solid #e2e8f0; } .grid-pos { grid-template-columns: 1fr; } }
+
+    @media (max-width: 960px) {
+      .app-shell { flex-direction: column; }
+      .sidebar { display: none !important; }
+      .mobile-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: #fff;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 10px 14px;
+      }
+      .mobile-brand { min-width: 0; flex: 1; }
+      .mobile-brand strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mobile-brand span { display: block; font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .main { padding: 12px; width: 100%; }
+      .card { padding: 14px; border-radius: 10px; }
+      .grid-pos { grid-template-columns: 1fr; gap: 12px; }
+      .prod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .prod-card { padding: 10px; }
+    }
+
+    @media (max-width: 420px) {
+      .prod-grid { grid-template-columns: 1fr; }
+    }
+
     input, select, button { font-size: 13px; border-radius: 8px; }
     input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; background: #fff; }
     label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px; }
@@ -26,24 +110,26 @@
     .btn-return { background: #b45309; color: #fff; border: 1px solid #b45309; }
     .btn-danger { background: #dc2626; color: #fff; border: 1px solid #dc2626; }
     .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
-    .mode-btn { padding: 8px 10px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; cursor: pointer; font-weight: 700; font-size: 12px; }
+    .mode-btn { padding: 9px 10px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; cursor: pointer; font-weight: 700; font-size: 12px; }
     .mode-btn.active-sale { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
     .mode-btn.active-return { background: #b45309; color: #fff; border-color: #b45309; }
     .return-tag { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-left: 4px; }
     .neg-amount { color: #b91c1c; font-weight: 700; direction: ltr; display: inline-block; }
     .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-    .tab { border: 1px solid #e2e8f0; background: #f1f5f9; padding: 6px 11px; cursor: pointer; font-weight: 600; font-size: 12px; border-radius: 8px; }
+    .tab { border: 1px solid #e2e8f0; background: #f1f5f9; padding: 6px 11px; cursor: pointer; font-weight: 600; font-size: 12px; border-radius: 8px; width: auto; }
     .tab.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
     .prod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 12px; }
     .prod-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; }
-    th { background: #f8fafc; color: #475569; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 540px; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; vertical-align: middle; }
+    th { background: #f8fafc; color: #475569; white-space: nowrap; }
     .row { display: flex; gap: 8px; align-items: center; }
+    .row-wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .sales-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
     .sales-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
-    .sales-summary-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 8px 12px; border-radius: 10px; }
-    .sales-total-badge { font-weight: 700; font-size: 14px; color: #1e3a8a; }
+    .sales-summary-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 8px 12px; border-radius: 10px; max-width: 100%; }
+    .sales-total-badge { font-weight: 700; font-size: 13px; color: #1e3a8a; }
     .custom-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
     .error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 8px; }
     @media print {
@@ -69,6 +155,27 @@
   </div>
 
   <div id="app-view" class="app-shell hidden">
+    <!-- Mobile Top Bar with Three-Dots Button -->
+    <header class="mobile-topbar no-print">
+      <div class="mobile-brand">
+        <strong id="mob-store-name"></strong>
+        <span id="mob-user-role"></span>
+      </div>
+      <button id="mobile-more-btn" type="button" class="dots-btn" aria-label="قائمة الخيارات" aria-expanded="false">⋮</button>
+    </header>
+
+    <!-- Backdrop & Dropdown Menu for Three-Dots -->
+    <div id="more-menu-backdrop" class="more-menu-backdrop hidden no-print"></div>
+    <div id="more-menu-popover" class="more-menu-popover hidden no-print" role="menu">
+      <button type="button" class="more-menu-item active" data-tab="pos">نقطة البيع (الكاشير)</button>
+      <button type="button" class="more-menu-item admin-only" data-tab="sales">المبيعات اليومية</button>
+      <button type="button" class="more-menu-item admin-only" data-tab="inventory">المخزون والأسعار</button>
+      <button type="button" class="more-menu-item admin-only" data-tab="categories">الأقسام والفروع</button>
+      <button type="button" class="more-menu-item admin-only" data-tab="employees">حسابات الموظفين</button>
+      <div class="more-menu-divider"></div>
+      <button id="mobile-logout-btn" type="button" class="more-menu-item more-menu-logout">تسجيل الخروج</button>
+    </div>
+
     <aside class="sidebar no-print">
       <div>
         <div style="padding-bottom:12px;border-bottom:1px solid #e2e8f0;margin-bottom:12px">
@@ -105,12 +212,12 @@
           <div class="custom-box">
             <label id="custom-box-label">صنف غير مسجل (إضافة سريعة للفاتورة)</label>
             <div class="row" style="margin-bottom:6px">
-              <input id="custom-item-name" type="text" placeholder="اسم الصنف (اختياري - افتراضي: صنف مخصص)" />
-              <input id="custom-item-qty" type="number" min="1" value="1" dir="ltr" style="width:75px" title="الكمية" />
+              <input id="custom-item-name" type="text" placeholder="اسم الصنف (اختياري)" />
+              <input id="custom-item-qty" type="number" min="1" value="1" dir="ltr" style="width:74px;flex-shrink:0" title="الكمية" />
             </div>
             <div class="row">
               <input id="custom-item-price" type="number" min="0" step="any" placeholder="اكتب سعر الصنف" dir="ltr" />
-              <button id="add-custom-item-btn" type="button" class="btn" style="white-space:nowrap">+ إضافة</button>
+              <button id="add-custom-item-btn" type="button" class="btn" style="white-space:nowrap;flex-shrink:0">+ إضافة</button>
             </div>
           </div>
 
@@ -118,7 +225,7 @@
             <label>خصم</label>
             <input id="cart-discount" type="number" min="0" value="0" dir="ltr" />
           </div>
-          <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;font-weight:700;font-size:15px">
+          <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:15px">
             <span id="cart-net-label">الصافي:</span>
             <span id="cart-net"></span>
           </div>
@@ -131,17 +238,19 @@
           <h3 style="margin:0">سجل المبيعات اليومية</h3>
           <div class="sales-summary-box">
             <span id="sales-total-summary" class="sales-total-badge"></span>
-            <button id="download-sales-btn" type="button" class="btn btn-primary" style="padding:7px 12px">تحميل المبيعات</button>
+            <button id="download-sales-btn" type="button" class="btn btn-primary" style="padding:7px 12px;width:auto">تحميل المبيعات</button>
           </div>
         </div>
         <div class="sales-filters">
           <button type="button" class="tab active" data-sales-preset="all">كل المبيعات</button>
           <button type="button" class="tab" data-sales-preset="today">اليوم</button>
           <button type="button" class="tab" data-sales-preset="yesterday">أمس</button>
-          <input id="sales-date-input" type="date" dir="ltr" style="width:auto;min-width:150px;padding:6px 10px" title="اختر تاريخًا محددًا" />
-          <button id="clear-sales-date-btn" type="button" class="btn" style="padding:6px 10px">مسح التاريخ</button>
+          <input id="sales-date-input" type="date" dir="ltr" style="width:auto;min-width:140px;padding:6px 10px" title="اختر تاريخًا محددًا" />
+          <button id="clear-sales-date-btn" type="button" class="btn" style="padding:6px 10px;width:auto">مسح التاريخ</button>
         </div>
-        <table><thead><tr><th>رقم العملية</th><th>التاريخ</th><th>الكاشير</th><th>الأصناف</th><th>الصافي</th><th>طباعة</th></tr></thead><tbody id="sales-tbody"></tbody></table>
+        <div class="table-wrap">
+          <table><thead><tr><th>رقم العملية</th><th>التاريخ</th><th>الكاشير</th><th>الأصناف</th><th>الصافي</th><th>طباعة</th></tr></thead><tbody id="sales-tbody"></tbody></table>
+        </div>
       </section>
 
       <section id="tab-inventory" class="hidden admin-only">
@@ -158,17 +267,19 @@
           </div>
         </div>
         <div class="card">
-          <table><thead><tr><th>المنتج</th><th>القسم</th><th>السعر (تعديل سريع)</th><th>المخزون</th><th>حذف</th></tr></thead><tbody id="inv-tbody"></tbody></table>
+          <div class="table-wrap">
+            <table><thead><tr><th>المنتج</th><th>القسم</th><th>السعر (تعديل سريع)</th><th>المخزون</th><th>حذف</th></tr></thead><tbody id="inv-tbody"></tbody></table>
+          </div>
         </div>
       </section>
 
       <section id="tab-categories" class="hidden admin-only">
         <div class="card" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px 0">إضافة قسم رئيسي</h3>
-          <div class="row">
-            <input id="new-cat-name" placeholder="اسم القسم الرئيسي" />
-            <input id="new-cat-sub" placeholder="أول قسم فرعي" />
-            <button id="add-cat-btn" class="btn btn-primary" style="white-space:nowrap">إضافة قسم</button>
+          <div class="row-wrap">
+            <input id="new-cat-name" placeholder="اسم القسم الرئيسي" style="flex:1;min-width:150px" />
+            <input id="new-cat-sub" placeholder="أول قسم فرعي" style="flex:1;min-width:150px" />
+            <button id="add-cat-btn" class="btn btn-primary" style="white-space:nowrap;width:auto">إضافة قسم</button>
           </div>
         </div>
         <div id="cats-manage" class="prod-grid"></div>
@@ -177,11 +288,11 @@
       <section id="tab-employees" class="hidden admin-only">
         <div class="card" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px 0">إضافة حساب موظف</h3>
-          <div class="row">
-            <input id="emp-name" placeholder="اسم الموظف" />
-            <input id="emp-user" placeholder="اسم المستخدم" dir="ltr" />
-            <input id="emp-pass" type="password" placeholder="كلمة المرور" dir="ltr" />
-            <button id="add-emp-btn" class="btn btn-primary" style="white-space:nowrap">إضافة موظف</button>
+          <div class="row-wrap">
+            <input id="emp-name" placeholder="اسم الموظف" style="flex:1;min-width:140px" />
+            <input id="emp-user" placeholder="اسم المستخدم" dir="ltr" style="flex:1;min-width:140px" />
+            <input id="emp-pass" type="password" placeholder="كلمة المرور" dir="ltr" style="flex:1;min-width:140px" />
+            <button id="add-emp-btn" class="btn btn-primary" style="white-space:nowrap;width:auto">إضافة موظف</button>
           </div>
         </div>
         <div class="card"><div id="emp-list"></div></div>
@@ -189,7 +300,7 @@
     </main>
   </div>
 
-  <div id="receipt-modal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px">
+  <div id="receipt-modal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60">
     <div class="card" style="width:100%;max-width:340px">
       <div style="text-align:center;border-bottom:1px dashed #cbd5e1;padding-bottom:8px">
         <strong id="rec-store"></strong>
@@ -201,7 +312,7 @@
       <div id="rec-footer" style="font-size:11px;color:#64748b;text-align:center;margin-top:10px"></div>
       <div class="row no-print" style="margin-top:12px">
         <button onclick="window.print()" class="btn btn-primary" style="flex:1">طباعة الرصيد</button>
-        <button id="close-rec" class="btn">إغلاق</button>
+        <button id="close-rec" class="btn" style="width:auto">إغلاق</button>
       </div>
     </div>
   </div>
@@ -249,6 +360,7 @@
     let salesPreset = 'all';
     let salesCustomDate = '';
     let cart = [];
+    let isMoreMenuOpen = false;
 
     function isAdmin() {
       return Boolean(currentUser && currentUser.role === 'admin');
@@ -257,6 +369,25 @@
     function isReturnMode() {
       return invoiceMode === 'return';
     }
+
+    function setMoreMenuOpen(open) {
+      isMoreMenuOpen = Boolean(open);
+      const popover = document.getElementById('more-menu-popover');
+      const backdrop = document.getElementById('more-menu-backdrop');
+      const btn = document.getElementById('mobile-more-btn');
+      popover.classList.toggle('hidden', !isMoreMenuOpen);
+      backdrop.classList.toggle('hidden', !isMoreMenuOpen);
+      btn.setAttribute('aria-expanded', String(isMoreMenuOpen));
+    }
+
+    document.getElementById('mobile-more-btn').onclick = (e) => {
+      e.stopPropagation();
+      setMoreMenuOpen(!isMoreMenuOpen);
+    };
+    document.getElementById('more-menu-backdrop').onclick = () => setMoreMenuOpen(false);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isMoreMenuOpen) setMoreMenuOpen(false);
+    });
 
     function el(tag, text, cls) {
       const node = document.createElement(tag);
@@ -457,16 +588,21 @@
 
       await loadStoreData();
 
+      setMoreMenuOpen(false);
       document.getElementById('login-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('hidden');
+      const roleText = currentUser.name + (role === 'admin' ? ' (مدير)' : ' (موظف - بيع ومرتجع فقط)');
       document.getElementById('side-store-name').textContent = state.settings.storeName;
-      document.getElementById('side-user-role').textContent = currentUser.name + (role === 'admin' ? ' (مدير)' : ' (موظف - بيع ومرتجع فقط)');
+      document.getElementById('side-user-role').textContent = roleText;
+      document.getElementById('mob-store-name').textContent = state.settings.storeName;
+      document.getElementById('mob-user-role').textContent = roleText;
       document.querySelectorAll('.admin-only').forEach(b => b.classList.toggle('hidden', !isAdmin()));
       setInvoiceMode('sale');
       switchTab('pos');
     }
 
-    document.getElementById('logout-btn').onclick = async () => {
+    async function performLogout() {
+      setMoreMenuOpen(false);
       try { await account.deleteSession('current'); } catch (_) {}
       currentUser = null;
       cart = [];
@@ -483,7 +619,10 @@
       document.getElementById('login-view').classList.remove('hidden');
       document.getElementById('login-pass').value = '';
       initLogin();
-    };
+    }
+
+    document.getElementById('logout-btn').onclick = performLogout;
+    document.getElementById('mobile-logout-btn').onclick = performLogout;
 
     function setInvoiceMode(mode) {
       invoiceMode = mode === 'return' ? 'return' : 'sale';
@@ -499,7 +638,7 @@
         saleBtn.className = 'mode-btn';
         retBtn.className = 'mode-btn active-return';
         title.textContent = 'فاتورة مرتجع (ينقص من المبيعات)';
-        netLabel.textContent = 'صافي المرتجع (خصم من المبيعات):';
+        netLabel.textContent = 'صافي المرتجع:';
         checkoutBtn.textContent = 'تأكيد المرتجع وطباعة الرصيد';
         checkoutBtn.className = 'btn btn-return';
         customBoxLabel.textContent = 'مرتجع صنف غير مسجل (اكتب اسمه وسعره)';
@@ -526,16 +665,22 @@
         tab = 'pos';
       }
       activeTab = tab;
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.nav-btn, .more-menu-item[data-tab]').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
       ['pos', 'sales', 'inventory', 'categories', 'employees'].forEach(t => {
         const sec = document.getElementById('tab-' + t);
         if (!sec) return;
         const allowed = (t === 'pos') || isAdmin();
         sec.classList.toggle('hidden', !allowed || t !== tab);
       });
+      setMoreMenuOpen(false);
       renderActiveTab();
     }
-    document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+    document.querySelectorAll('.nav-btn, .more-menu-item[data-tab]').forEach(b => {
+      b.onclick = () => switchTab(b.dataset.tab);
+    });
 
     function renderActiveTab() {
       if (activeTab === 'pos') renderPos();
@@ -549,11 +694,13 @@
       const catEl = document.getElementById('pos-cats');
       catEl.replaceChildren();
       const allBtn = el('button', 'كل الأقسام (' + state.products.length + ')', 'tab' + (posCat === 'all' ? ' active' : ''));
+      allBtn.type = 'button';
       allBtn.onclick = () => { posCat = 'all'; posSub = 'all'; renderPos(); };
       catEl.appendChild(allBtn);
 
       state.categories.forEach(c => {
         const b = el('button', c.name, 'tab' + (posCat === c.$id ? ' active' : ''));
+        b.type = 'button';
         b.onclick = () => { posCat = c.$id; posSub = 'all'; renderPos(); };
         catEl.appendChild(b);
       });
@@ -563,10 +710,12 @@
       const activeC = state.categories.find(c => c.$id === posCat);
       if (activeC) {
         const sbAll = el('button', 'الكل', 'tab' + (posSub === 'all' ? ' active' : ''));
+        sbAll.type = 'button';
         sbAll.onclick = () => { posSub = 'all'; renderPos(); };
         subEl.appendChild(sbAll);
         (activeC.subcategories || []).forEach(s => {
           const sb = el('button', s.name, 'tab' + (posSub === s.id ? ' active' : ''));
+          sb.type = 'button';
           sb.onclick = () => { posSub = s.id; renderPos(); };
           subEl.appendChild(sb);
         });
@@ -593,6 +742,8 @@
 
         if (isReturnMode()) {
           const retBtn = el('button', 'مرتجع', 'btn btn-return');
+          retBtn.type = 'button';
+          retBtn.style.width = 'auto';
           retBtn.onclick = () => {
             const line = cart.find(c => !c.isCustom && c.productId === p.$id);
             if (line) line.qty++;
@@ -602,6 +753,8 @@
           foot.appendChild(retBtn);
         } else {
           const addBtn = el('button', p.stock > 0 ? 'إضافة' : 'نفد', 'btn btn-primary');
+          addBtn.type = 'button';
+          addBtn.style.width = 'auto';
           addBtn.disabled = p.stock <= 0;
           addBtn.onclick = () => {
             const line = cart.find(c => !c.isCustom && c.productId === p.$id);
@@ -674,6 +827,8 @@
         const lineAmt = isReturnMode() ? -(itemPrice * line.qty) : (itemPrice * line.qty);
         right.appendChild(el('span', formatMoney(lineAmt), lineAmt < 0 ? 'neg-amount' : ''));
         const rm = el('button', '×', 'btn');
+        rm.type = 'button';
+        rm.style.width = 'auto';
         rm.onclick = () => { cart.splice(idx, 1); renderCart(); };
         right.appendChild(rm);
         row.appendChild(right);
@@ -880,6 +1035,8 @@
 
         const tdBtn = document.createElement('td');
         const b = el('button', 'طباعة', 'btn');
+        b.type = 'button';
+        b.style.width = 'auto';
         b.onclick = () => showReceipt(s);
         tdBtn.appendChild(b);
         tr.appendChild(tdBtn);
@@ -991,6 +1148,8 @@
 
         const tdDel = document.createElement('td');
         const del = el('button', 'حذف', 'btn btn-danger');
+        del.type = 'button';
+        del.style.width = 'auto';
         del.onclick = async () => {
           if (!isAdmin()) return;
           if (!confirm('تأكيد حذف المنتج؟')) return;
@@ -1048,6 +1207,8 @@
         head.style.justifyContent = 'space-between';
         head.appendChild(el('strong', cat.name));
         const delC = el('button', 'حذف القسم', 'btn btn-danger');
+        delC.type = 'button';
+        delC.style.width = 'auto';
         delC.onclick = async () => {
           if (!isAdmin()) return;
           if (!confirm('تأكيد حذف القسم؟')) return;
@@ -1071,6 +1232,8 @@
           r.style.padding = '4px 0';
           r.appendChild(el('span', name));
           const ds = el('button', 'حذف', 'btn');
+          ds.type = 'button';
+          ds.style.width = 'auto';
           ds.onclick = async () => {
             if (!isAdmin() || subNames.length <= 1) return;
             const nextNames = subNames.filter((_, i) => i !== sIdx);
@@ -1091,6 +1254,9 @@
         const subIn = document.createElement('input');
         subIn.placeholder = 'قسم فرعي جديد';
         const subBtn = el('button', '+ فرع', 'btn btn-primary');
+        subBtn.type = 'button';
+        subBtn.style.width = 'auto';
+        subBtn.style.whiteSpace = 'nowrap';
         subBtn.onclick = async () => {
           if (!isAdmin()) return;
           const val = subIn.value.trim();
