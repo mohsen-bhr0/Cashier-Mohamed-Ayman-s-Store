@@ -102,8 +102,8 @@
       .prod-grid { grid-template-columns: 1fr; }
     }
 
-    input, select, button { font-size: 13px; border-radius: 8px; }
-    input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; background: #fff; }
+    input, select, textarea, button { font-size: 13px; border-radius: 8px; }
+    input, select, textarea { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; background: #fff; }
     label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px; }
     .btn { padding: 9px 14px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; }
     .btn-primary { background: #1d4ed8; color: #fff; border: 1px solid #1d4ed8; }
@@ -115,6 +115,7 @@
     .mode-btn.active-return { background: #b45309; color: #fff; border-color: #b45309; }
     .return-tag { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-left: 4px; }
     .neg-amount { color: #b91c1c; font-weight: 700; direction: ltr; display: inline-block; }
+    .pos-amount { color: #15803d; font-weight: 700; }
     .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .tab { border: 1px solid #e2e8f0; background: #f1f5f9; padding: 6px 11px; cursor: pointer; font-weight: 600; font-size: 12px; border-radius: 8px; width: auto; }
     .tab.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
@@ -130,12 +131,22 @@
     .sales-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
     .sales-summary-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 8px 12px; border-radius: 10px; max-width: 100%; }
     .sales-total-badge { font-weight: 700; font-size: 13px; color: #1e3a8a; }
+    .fawry-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+    .stat-box span { display: block; font-size: 11px; color: #64748b; margin-bottom: 4px; }
+    .stat-box strong { font-size: 16px; color: #0f172a; }
+    .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .custom-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
     .error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 8px; }
+    .success-msg { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 8px; }
     @media print {
       body * { visibility: hidden !important; }
-      #receipt-modal, #receipt-modal * { visibility: visible !important; }
-      #receipt-modal { position: fixed !important; inset: 0 !important; background: #fff !important; padding: 0 !important; }
+      body.printing-fawry #fawry-print-modal,
+      body.printing-fawry #fawry-print-modal * { visibility: visible !important; }
+      body.printing-fawry #fawry-print-modal { position: fixed !important; inset: 0 !important; background: #fff !important; padding: 0 !important; }
+      body:not(.printing-fawry) #receipt-modal,
+      body:not(.printing-fawry) #receipt-modal * { visibility: visible !important; }
+      body:not(.printing-fawry) #receipt-modal { position: fixed !important; inset: 0 !important; background: #fff !important; padding: 0 !important; }
       .no-print { display: none !important; }
     }
   </style>
@@ -169,9 +180,11 @@
     <div id="more-menu-popover" class="more-menu-popover hidden no-print" role="menu">
       <button type="button" class="more-menu-item active" data-tab="pos">نقطة البيع (الكاشير)</button>
       <button type="button" class="more-menu-item admin-only" data-tab="sales">المبيعات اليومية</button>
+      <button type="button" class="more-menu-item admin-only" data-tab="fawry">يومية رصيد فوري</button>
       <button type="button" class="more-menu-item admin-only" data-tab="inventory">المخزون والأسعار</button>
       <button type="button" class="more-menu-item admin-only" data-tab="categories">الأقسام والفروع</button>
       <button type="button" class="more-menu-item admin-only" data-tab="employees">حسابات الموظفين</button>
+      <button type="button" class="more-menu-item admin-only" data-tab="settings">إعدادات المحل والإيصال</button>
       <div class="more-menu-divider"></div>
       <button id="mobile-logout-btn" type="button" class="more-menu-item more-menu-logout">تسجيل الخروج</button>
     </div>
@@ -184,9 +197,11 @@
         </div>
         <button class="nav-btn active" data-tab="pos">نقطة البيع (الكاشير)</button>
         <button class="nav-btn admin-only" data-tab="sales">المبيعات اليومية</button>
+        <button class="nav-btn admin-only" data-tab="fawry">يومية رصيد فوري</button>
         <button class="nav-btn admin-only" data-tab="inventory">المخزون والأسعار</button>
         <button class="nav-btn admin-only" data-tab="categories">الأقسام والفروع</button>
         <button class="nav-btn admin-only" data-tab="employees">حسابات الموظفين</button>
+        <button class="nav-btn admin-only" data-tab="settings">إعدادات المحل والإيصال</button>
       </div>
       <button id="logout-btn" class="btn" style="width:100%">تسجيل الخروج</button>
     </aside>
@@ -253,6 +268,60 @@
         </div>
       </section>
 
+      <!-- Fawry Daily Balance Tab -->
+      <section id="tab-fawry" class="hidden admin-only">
+        <div class="card" style="margin-bottom:14px">
+          <div class="sales-header">
+            <div>
+              <h3 style="margin:0 0 4px 0">يومية رصيد فوري والماكينات</h3>
+              <p style="margin:0;font-size:12px;color:#64748b">أضف كل ماكينة برصيدها الموجود، ثم أدخل الرصيد المتبقي حاليًا لحساب المبيعات تلقائيًا</p>
+            </div>
+            <div class="row-wrap">
+              <button id="fawry-rollover-btn" type="button" class="btn" style="width:auto">ترحيل المتبقي كبداية يوم جديد</button>
+              <button id="fawry-print-btn" type="button" class="btn btn-primary" style="width:auto">طباعة يومية فوري</button>
+            </div>
+          </div>
+
+          <div class="fawry-stats">
+            <div class="stat-box">
+              <span>إجمالي رصيد الماكينات (البداية)</span>
+              <strong id="fawry-tot-open">0</strong>
+            </div>
+            <div class="stat-box">
+              <span>إجمالي الرصيد المتبقي حاليًا</span>
+              <strong id="fawry-tot-rem">0</strong>
+            </div>
+            <div class="stat-box" style="background:#eff6ff;border-color:#bfdbfe">
+              <span style="color:#1e40af">إجمالي المبيعات (المخصوم من الرصيد)</span>
+              <strong id="fawry-tot-sold" style="color:#1e3a8a">0</strong>
+            </div>
+          </div>
+
+          <div class="row-wrap" style="padding-top:10px;border-top:1px dashed #cbd5e1">
+            <input id="fawry-new-name" placeholder="اسم الماكينة (مثلاً: ماكينة فوري 1)" style="flex:1;min-width:160px" />
+            <input id="fawry-new-open" type="number" min="0" step="any" placeholder="الرصيد الموجود في الماكينة" dir="ltr" style="flex:1;min-width:160px" />
+            <button id="fawry-add-btn" type="button" class="btn btn-primary" style="white-space:nowrap;width:auto">+ إضافة ماكينة</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>اسم الماكينة</th>
+                  <th>الرصيد الموجود (البداية)</th>
+                  <th>الرصيد المتبقي حاليًا</th>
+                  <th>تم بيع بكام</th>
+                  <th>حذف</th>
+                </tr>
+              </thead>
+              <tbody id="fawry-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section id="tab-inventory" class="hidden admin-only">
         <div class="card" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px 0">إضافة منتج جديد</h3>
@@ -297,9 +366,40 @@
         </div>
         <div class="card"><div id="emp-list"></div></div>
       </section>
+
+      <!-- Store & Receipt Settings Tab -->
+      <section id="tab-settings" class="hidden card admin-only">
+        <h3 style="margin:0 0 6px 0">إعدادات بيانات المحل ونص الإيصال</h3>
+        <p style="margin:0 0 14px 0;font-size:12px;color:#64748b">البيانات التي تحفظها هنا تظهر مباشرة أعلى وأسفل كل إيصال بيع أو مرتجع</p>
+        <div class="settings-grid">
+          <div>
+            <label>اسم المحل (يظهر أعلى الإيصال)</label>
+            <input id="set-store-name" type="text" placeholder="اسم المحل" />
+          </div>
+          <div>
+            <label>رقم هاتف المحل</label>
+            <input id="set-store-phone" type="text" dir="ltr" placeholder="01000000000" />
+          </div>
+          <div>
+            <label>عنوان المحل</label>
+            <input id="set-store-address" type="text" placeholder="عنوان الفرع" />
+          </div>
+          <div>
+            <label>العملة</label>
+            <input id="set-store-currency" type="text" placeholder="ج.م" />
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <label>النص أسفل الإيصال (رسالة الشكر / الشروط / الاستبدال)</label>
+          <textarea id="set-receipt-footer" rows="3" placeholder="اكتب النص الذي يظهر أسفل الإيصال..."></textarea>
+        </div>
+        <div id="settings-feedback" class="hidden"></div>
+        <button id="save-settings-btn" type="button" class="btn btn-primary" style="margin-top:14px;width:auto">حفظ بيانات المحل والإيصال</button>
+      </section>
     </main>
   </div>
 
+  <!-- Sale/Return Receipt Modal -->
   <div id="receipt-modal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60">
     <div class="card" style="width:100%;max-width:340px">
       <div style="text-align:center;border-bottom:1px dashed #cbd5e1;padding-bottom:8px">
@@ -309,10 +409,27 @@
       <div id="rec-info" style="font-size:11px;padding:8px 0;border-bottom:1px dashed #cbd5e1"></div>
       <div id="rec-items" style="font-size:12px;padding:8px 0"></div>
       <div id="rec-total" style="font-weight:700;border-top:1px dashed #cbd5e1;padding-top:8px;display:flex;justify-content:space-between"></div>
-      <div id="rec-footer" style="font-size:11px;color:#64748b;text-align:center;margin-top:10px"></div>
+      <div id="rec-footer" style="font-size:11px;color:#64748b;text-align:center;margin-top:10px;white-space:pre-line"></div>
       <div class="row no-print" style="margin-top:12px">
-        <button onclick="window.print()" class="btn btn-primary" style="flex:1">طباعة الرصيد</button>
-        <button id="close-rec" class="btn" style="width:auto">إغلاق</button>
+        <button id="print-sale-rec-btn" type="button" class="btn btn-primary" style="flex:1">طباعة الرصيد</button>
+        <button id="close-rec" type="button" class="btn" style="width:auto">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fawry Print Modal -->
+  <div id="fawry-print-modal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60">
+    <div class="card" style="width:100%;max-width:360px">
+      <div style="text-align:center;border-bottom:1px dashed #cbd5e1;padding-bottom:8px">
+        <strong id="fawry-rec-store"></strong>
+        <div style="font-size:12px;font-weight:700;margin-top:4px">تقرير يومية رصيد فوري</div>
+        <div id="fawry-rec-date" style="font-size:11px;color:#64748b;margin-top:2px"></div>
+      </div>
+      <div id="fawry-rec-list" style="font-size:12px;padding:8px 0"></div>
+      <div id="fawry-rec-totals" style="border-top:1px dashed #cbd5e1;padding-top:8px;font-size:12px"></div>
+      <div class="row no-print" style="margin-top:12px">
+        <button id="print-fawry-rec-btn" type="button" class="btn btn-primary" style="flex:1">طباعة التقرير</button>
+        <button id="close-fawry-rec" type="button" class="btn" style="width:auto">إغلاق</button>
       </div>
     </div>
   </div>
@@ -326,6 +443,7 @@
     const COL_CATEGORIES      = '6b1aa8e6000126acfbc3';
     const COL_PRODUCTS        = '6b1aa7c6002d5c1df0df';
     const COL_SETTINGS        = '6b1ac1360001fef3a4fc';
+    const FAWRY_STORAGE_KEY   = 'pos_fawry_machines_v1';
 
     const DEFAULT_SETTINGS = {
       storeName: 'Cashier Mohamed Ayman Store',
@@ -348,7 +466,8 @@
       settingsDocId: null,
       categories: [],
       products: [],
-      sales: []
+      sales: [],
+      fawryMachines: []
     };
 
     let currentUser = null;
@@ -368,6 +487,24 @@
 
     function isReturnMode() {
       return invoiceMode === 'return';
+    }
+
+    function loadFawryMachines() {
+      try {
+        const raw = localStorage.getItem(FAWRY_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        state.fawryMachines = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        state.fawryMachines = [];
+      }
+    }
+
+    function saveFawryMachines() {
+      try {
+        localStorage.setItem(FAWRY_STORAGE_KEY, JSON.stringify(state.fawryMachines));
+      } catch (e) {
+        console.warn('fawry save:', e.message);
+      }
     }
 
     function setMoreMenuOpen(open) {
@@ -472,7 +609,14 @@
         .filter(s => s.name);
     }
 
+    function updateStoreHeaders() {
+      document.getElementById('login-title').textContent = state.settings.storeName;
+      document.getElementById('side-store-name').textContent = state.settings.storeName;
+      document.getElementById('mob-store-name').textContent = state.settings.storeName;
+    }
+
     async function loadStoreData() {
+      loadFawryMachines();
       try {
         const sRes = await databases.listDocuments(DATABASE_ID, COL_SETTINGS, [Query.limit(1)]);
         if (sRes.documents.length > 0) {
@@ -592,9 +736,8 @@
       document.getElementById('login-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('hidden');
       const roleText = currentUser.name + (role === 'admin' ? ' (مدير)' : ' (موظف - بيع ومرتجع فقط)');
-      document.getElementById('side-store-name').textContent = state.settings.storeName;
+      updateStoreHeaders();
       document.getElementById('side-user-role').textContent = roleText;
-      document.getElementById('mob-store-name').textContent = state.settings.storeName;
       document.getElementById('mob-user-role').textContent = roleText;
       document.querySelectorAll('.admin-only').forEach(b => b.classList.toggle('hidden', !isAdmin()));
       setInvoiceMode('sale');
@@ -668,7 +811,7 @@
       document.querySelectorAll('.nav-btn, .more-menu-item[data-tab]').forEach(b => {
         b.classList.toggle('active', b.dataset.tab === tab);
       });
-      ['pos', 'sales', 'inventory', 'categories', 'employees'].forEach(t => {
+      ['pos', 'sales', 'fawry', 'inventory', 'categories', 'employees', 'settings'].forEach(t => {
         const sec = document.getElementById('tab-' + t);
         if (!sec) return;
         const allowed = (t === 'pos') || isAdmin();
@@ -685,9 +828,11 @@
     function renderActiveTab() {
       if (activeTab === 'pos') renderPos();
       if (activeTab === 'sales' && isAdmin()) renderSales();
+      if (activeTab === 'fawry' && isAdmin()) renderFawry();
       if (activeTab === 'inventory' && isAdmin()) renderInventory();
       if (activeTab === 'categories' && isAdmin()) renderCategories();
       if (activeTab === 'employees' && isAdmin()) renderEmployees();
+      if (activeTab === 'settings' && isAdmin()) renderSettings();
     }
 
     function renderPos() {
@@ -945,9 +1090,13 @@
     }
 
     function showReceipt(sale) {
+      document.body.classList.remove('printing-fawry');
       const ret = isReturnRecord(sale);
       document.getElementById('rec-store').textContent = state.settings.storeName + (ret ? ' — إيصال مرتجع' : '');
-      document.getElementById('rec-meta').textContent = (state.settings.address || '') + ' · ' + (state.settings.phone || '');
+      const metaParts = [];
+      if (state.settings.address) metaParts.push(state.settings.address);
+      if (state.settings.phone) metaParts.push(state.settings.phone);
+      document.getElementById('rec-meta').textContent = metaParts.join(' · ');
       document.getElementById('rec-info').textContent =
         (ret ? 'مرتجع رقم: ' : 'فاتورة: ') + sale.invoiceNumber + ' | الكاشير: ' + sale.cashierName;
       const list = document.getElementById('rec-items');
@@ -967,8 +1116,14 @@
       document.getElementById('rec-footer').textContent = state.settings.receiptFooter || '';
       document.getElementById('receipt-modal').classList.remove('hidden');
     }
+
+    document.getElementById('print-sale-rec-btn').onclick = () => {
+      document.body.classList.remove('printing-fawry');
+      window.print();
+    };
     document.getElementById('close-rec').onclick = () => document.getElementById('receipt-modal').classList.add('hidden');
 
+    /* Sales Tab */
     function syncSalesFilterButtons() {
       document.querySelectorAll('[data-sales-preset]').forEach(btn => {
         const active = !salesCustomDate && btn.dataset.salesPreset === salesPreset;
@@ -1080,6 +1235,209 @@
       URL.revokeObjectURL(url);
     };
 
+    /* Fawry Daily Balance Tab */
+    function getFawrySummary() {
+      let totalOpen = 0;
+      let totalRem = 0;
+      let totalSold = 0;
+      state.fawryMachines.forEach(m => {
+        const open = Number(m.openingBalance) || 0;
+        const rem = Number(m.remainingBalance) || 0;
+        const sold = open - rem;
+        totalOpen += open;
+        totalRem += rem;
+        totalSold += sold;
+      });
+      return { totalOpen, totalRem, totalSold };
+    }
+
+    function updateFawryStatsDisplay() {
+      const { totalOpen, totalRem, totalSold } = getFawrySummary();
+      document.getElementById('fawry-tot-open').textContent = formatMoney(totalOpen);
+      document.getElementById('fawry-tot-rem').textContent = formatMoney(totalRem);
+      const soldEl = document.getElementById('fawry-tot-sold');
+      soldEl.textContent = formatMoney(totalSold);
+      soldEl.className = totalSold < 0 ? 'neg-amount' : 'pos-amount';
+    }
+
+    function renderFawry() {
+      if (!isAdmin()) return;
+      updateFawryStatsDisplay();
+      const tb = document.getElementById('fawry-tbody');
+      tb.replaceChildren();
+
+      if (!state.fawryMachines.length) {
+        const tr = document.createElement('tr');
+        const td = el('td', 'لا توجد ماكينات مضافة بعد. أضف ماكينة فوري من الأعلى.');
+        td.colSpan = 5;
+        td.style.color = '#64748b';
+        td.style.textAlign = 'center';
+        tr.appendChild(td);
+        tb.appendChild(tr);
+        return;
+      }
+
+      state.fawryMachines.forEach((m, idx) => {
+        const tr = document.createElement('tr');
+
+        const tdName = document.createElement('td');
+        const nameIn = document.createElement('input');
+        nameIn.type = 'text';
+        nameIn.value = m.name || '';
+        nameIn.style.minWidth = '130px';
+        nameIn.onchange = () => {
+          m.name = nameIn.value.trim() || ('ماكينة ' + (idx + 1));
+          saveFawryMachines();
+        };
+        tdName.appendChild(nameIn);
+        tr.appendChild(tdName);
+
+        const tdOpen = document.createElement('td');
+        const openIn = document.createElement('input');
+        openIn.type = 'number';
+        openIn.step = 'any';
+        openIn.dir = 'ltr';
+        openIn.value = Number(m.openingBalance) || 0;
+        openIn.style.width = '115px';
+        tdOpen.appendChild(openIn);
+        tr.appendChild(tdOpen);
+
+        const tdRem = document.createElement('td');
+        const remIn = document.createElement('input');
+        remIn.type = 'number';
+        remIn.step = 'any';
+        remIn.dir = 'ltr';
+        remIn.value = Number(m.remainingBalance) || 0;
+        remIn.style.width = '115px';
+        tdRem.appendChild(remIn);
+        tr.appendChild(tdRem);
+
+        const soldAmt = (Number(m.openingBalance) || 0) - (Number(m.remainingBalance) || 0);
+        const tdSold = el('td', formatMoney(soldAmt), soldAmt < 0 ? 'neg-amount' : 'pos-amount');
+        tr.appendChild(tdSold);
+
+        function recalcRow() {
+          m.openingBalance = Number(openIn.value) || 0;
+          m.remainingBalance = Number(remIn.value) || 0;
+          const nextSold = m.openingBalance - m.remainingBalance;
+          tdSold.textContent = formatMoney(nextSold);
+          tdSold.className = nextSold < 0 ? 'neg-amount' : 'pos-amount';
+          saveFawryMachines();
+          updateFawryStatsDisplay();
+        }
+        openIn.oninput = recalcRow;
+        remIn.oninput = recalcRow;
+
+        const tdDel = document.createElement('td');
+        const delBtn = el('button', 'حذف', 'btn btn-danger');
+        delBtn.type = 'button';
+        delBtn.style.width = 'auto';
+        delBtn.onclick = () => {
+          if (!confirm('حذف هذه الماكينة؟')) return;
+          state.fawryMachines.splice(idx, 1);
+          saveFawryMachines();
+          renderFawry();
+        };
+        tdDel.appendChild(delBtn);
+        tr.appendChild(tdDel);
+
+        tb.appendChild(tr);
+      });
+    }
+
+    document.getElementById('fawry-add-btn').onclick = () => {
+      if (!isAdmin()) return;
+      const nameIn = document.getElementById('fawry-new-name');
+      const openIn = document.getElementById('fawry-new-open');
+      const openVal = Number(openIn.value);
+      if (openIn.value.trim() === '' || !Number.isFinite(openVal) || openVal < 0) {
+        alert('أدخل الرصيد الموجود في الماكينة أولًا');
+        openIn.focus();
+        return;
+      }
+      const name = nameIn.value.trim() || ('ماكينة فوري ' + (state.fawryMachines.length + 1));
+      state.fawryMachines.push({
+        id: 'fw-' + Date.now(),
+        name,
+        openingBalance: openVal,
+        remainingBalance: openVal
+      });
+      saveFawryMachines();
+      nameIn.value = '';
+      openIn.value = '';
+      renderFawry();
+    };
+
+    document.getElementById('fawry-rollover-btn').onclick = () => {
+      if (!isAdmin() || !state.fawryMachines.length) return;
+      if (!confirm('هل تريد جعل الرصيد المتبقي حاليًا هو الرصيد الموجود (بداية اليوم الجديد) لجميع الماكينات؟')) return;
+      state.fawryMachines.forEach(m => {
+        m.openingBalance = Number(m.remainingBalance) || 0;
+      });
+      saveFawryMachines();
+      renderFawry();
+    };
+
+    document.getElementById('fawry-print-btn').onclick = () => {
+      if (!isAdmin()) return;
+      document.getElementById('fawry-rec-store').textContent = state.settings.storeName;
+      document.getElementById('fawry-rec-date').textContent = new Date().toLocaleString('ar-EG');
+      const list = document.getElementById('fawry-rec-list');
+      list.replaceChildren();
+
+      if (!state.fawryMachines.length) {
+        list.appendChild(el('div', 'لا توجد ماكينات مسجلة'));
+      } else {
+        state.fawryMachines.forEach(m => {
+          const open = Number(m.openingBalance) || 0;
+          const rem = Number(m.remainingBalance) || 0;
+          const sold = open - rem;
+          const box = document.createElement('div');
+          box.style.padding = '6px 0';
+          box.style.borderBottom = '1px solid #f1f5f9';
+          box.appendChild(el('strong', m.name));
+          const details = el('div', `البداية: ${formatMoney(open)} | المتبقي: ${formatMoney(rem)} | المباع: ${formatMoney(sold)}`);
+          details.style.fontSize = '11px';
+          details.style.color = '#334155';
+          details.style.marginTop = '2px';
+          box.appendChild(details);
+          list.appendChild(box);
+        });
+      }
+
+      const { totalOpen, totalRem, totalSold } = getFawrySummary();
+      const totBox = document.getElementById('fawry-rec-totals');
+      totBox.replaceChildren();
+      const r1 = el('div', '', 'row');
+      r1.style.justifyContent = 'space-between';
+      r1.appendChild(el('span', 'إجمالي رصيد الماكينات:'));
+      r1.appendChild(el('span', formatMoney(totalOpen)));
+      const r2 = el('div', '', 'row');
+      r2.style.justifyContent = 'space-between';
+      r2.appendChild(el('span', 'إجمالي المتبقي حاليًا:'));
+      r2.appendChild(el('span', formatMoney(totalRem)));
+      const r3 = el('div', '', 'row');
+      r3.style.justifyContent = 'space-between';
+      r3.style.fontWeight = '700';
+      r3.style.marginTop = '4px';
+      r3.appendChild(el('span', 'إجمالي مبيعات فوري:'));
+      r3.appendChild(el('span', formatMoney(totalSold)));
+      totBox.append(r1, r2, r3);
+
+      document.getElementById('fawry-print-modal').classList.remove('hidden');
+    };
+
+    document.getElementById('print-fawry-rec-btn').onclick = () => {
+      document.body.classList.add('printing-fawry');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-fawry'), 300);
+    };
+    document.getElementById('close-fawry-rec').onclick = () => {
+      document.body.classList.remove('printing-fawry');
+      document.getElementById('fawry-print-modal').classList.add('hidden');
+    };
+
+    /* Inventory Tab */
     function renderInventory() {
       if (!isAdmin()) return;
       const catSel = document.getElementById('new-p-cat');
@@ -1197,6 +1555,7 @@
       }
     };
 
+    /* Categories Tab */
     function renderCategories() {
       if (!isAdmin()) return;
       const box = document.getElementById('cats-manage');
@@ -1300,6 +1659,7 @@
       }
     };
 
+    /* Employees Tab */
     function renderEmployees() {
       if (!isAdmin()) return;
       const box = document.getElementById('emp-list');
@@ -1313,6 +1673,54 @@
     document.getElementById('add-emp-btn').onclick = () => {
       if (!isAdmin()) return;
       alert('أنشئ حساب الموظف من Appwrite Console → Auth → Users باستخدام بريد مثل username@store.local، ثم يمكنه الدخول باسم المستخدم أو البريد.');
+    };
+
+    /* Settings Tab (Store & Receipt Editor) */
+    function renderSettings() {
+      if (!isAdmin()) return;
+      document.getElementById('set-store-name').value = state.settings.storeName || '';
+      document.getElementById('set-store-phone').value = state.settings.phone || '';
+      document.getElementById('set-store-address').value = state.settings.address || '';
+      document.getElementById('set-store-currency').value = state.settings.currency || 'ج.م';
+      document.getElementById('set-receipt-footer').value = state.settings.receiptFooter || '';
+      const fb = document.getElementById('settings-feedback');
+      fb.classList.add('hidden');
+    }
+
+    document.getElementById('save-settings-btn').onclick = async () => {
+      if (!isAdmin()) return;
+      const btn = document.getElementById('save-settings-btn');
+      const fb = document.getElementById('settings-feedback');
+      fb.classList.add('hidden');
+
+      const payload = {
+        storeName: document.getElementById('set-store-name').value.trim() || DEFAULT_SETTINGS.storeName,
+        phone: document.getElementById('set-store-phone').value.trim(),
+        address: document.getElementById('set-store-address').value.trim(),
+        currency: document.getElementById('set-store-currency').value.trim() || 'ج.م',
+        receiptFooter: document.getElementById('set-receipt-footer').value.trim()
+      };
+
+      btn.disabled = true;
+      btn.textContent = 'جاري الحفظ...';
+      try {
+        if (state.settingsDocId) {
+          await databases.updateDocument(DATABASE_ID, COL_SETTINGS, state.settingsDocId, payload);
+        } else {
+          const created = await databases.createDocument(DATABASE_ID, COL_SETTINGS, ID.unique(), payload);
+          state.settingsDocId = created.$id;
+        }
+        state.settings = { ...payload };
+        updateStoreHeaders();
+        fb.textContent = 'تم حفظ بيانات المحل ونص الإيصال بنجاح، وستظهر في جميع الإيصالات القادمة.';
+        fb.className = 'success-msg';
+      } catch (e) {
+        fb.textContent = 'تعذر الحفظ في قاعدة البيانات: ' + e.message;
+        fb.className = 'error';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'حفظ بيانات المحل والإيصال';
+      }
     };
 
     initLogin();
